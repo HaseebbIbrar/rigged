@@ -1,0 +1,105 @@
+# RIGGED
+
+A short, original trick-platformer in Python/Pygame, in the spirit of
+*Level Devil*: run, jump, and reach the door across a sequence of
+single-screen levels that look completely ordinary and are not.
+
+This started as a bonus mode ("False Floor") inside the author's HCI &
+Computer Graphics semester project, [Thrive](https://github.com/HaseebbIbrar),
+and has been pulled out into its own standalone game here -- same core
+toolkit, fully expanded with its own title screen, level sequence, and
+five new trick mechanics.
+
+**No assets, code, or levels were copied from Level Devil or any other
+commercial game.** Everything here -- the physics, the level layouts,
+the specific tricks, the visuals -- is original, built from the genre's
+general conventions, not ported from any existing title.
+
+## Why "Rigged"
+
+Every trick is a deliberate, *telegraphed* violation of something the
+player just learned to trust: a floor that's about to crumble still
+visibly cracks first, a hidden spike rises over a fair warning window,
+a reversed-controls zone is visually marked, and so on. The goal is for
+every death to read as a fair, repeatable lesson rather than a cheap,
+un-signalled gotcha -- the thing most trick platformers skip.
+
+## Setup
+
+```bash
+# from inside this folder (Rigged/)
+python -m venv venv
+venv\Scripts\activate        # Windows
+# source venv/bin/activate   # macOS/Linux
+
+pip install -r requirements.txt
+python main.py
+```
+
+(If `pip`/`pygame` has no pre-built wheel for your Python version yet,
+`pip install pygame-ce` is a drop-in replacement that works the same way.)
+
+## Controls
+
+- **Arrow keys / A-D** -- move
+- **Space / Up / W** -- jump
+- **R** -- restart the current level instantly
+- **Esc**, or the **"< Title"** button -- back to the title screen
+
+Dying costs nothing but a moment: instant respawn at the level start, a
+per-level and total death counter instead of a game-over screen. Your
+best (fewest deaths, then fastest time) result per level and your best
+full clear are saved to `stats.json`.
+
+## The 10 levels
+
+| # | Level | The trick |
+|---|---|---|
+| 1 | First Steps | None -- learn the controls |
+| 2 | Crumbling Floor | Platforms give way a beat after you land |
+| 3 | Hidden Spikes | A safe-looking floor conceals a telegraphed rising hazard |
+| 4 | Reverse Controls | A marked zone silently swaps left/right |
+| 5 | The Fake Door | The visible goal is a decoy; the real one is revealed on approach |
+| 6 | Invisible Platform | A "gap" that's too far to jump has a near-invisible bridge |
+| 7 | Fake Spikes | Spikes that look lethal and aren't -- not every hazard is real either |
+| 8 | Ceiling Drop | A corridor seals from above on a timer; sprint through, it always re-opens |
+| 9 | Illusory Gap | A pit that isn't a pit at all -- the "missing" floor is solid |
+| 10 | Final Gauntlet | Everything above, back to back, in one finale |
+
+## Project structure
+
+```
+Rigged/
+  main.py              title screen, level sequencing, transition/finale screens
+  requirements.txt
+  stats.json            created automatically on first run (gitignored)
+  core/
+    platformer.py         AABB move + collision resolution
+    juice.py                screen shake, popups, pop/squash easing, pulse rings
+    particles.py              small celebratory/impact particle bursts
+    transform.py                lerp / lerp_color helper used for the crumbling-floor colour fade
+    stats.py                     tiny JSON-backed best-per-level / best-full-clear table
+    hud.py                        header/footer/back button, results overlay panel
+  game/
+    levels.py              all 10 level definitions, as plain data
+    play.py                  the live gameplay loop: physics, every trick mechanic, rendering
+```
+
+## HCI & CG principles it demonstrates
+
+- **Consistency & affordances (Nielsen).** Every trick works by first
+  looking exactly like something safe or dangerous, then breaking that
+  implied promise -- a playable study of what happens when an interface
+  violates a user's learned expectations.
+- **Visibility of system status.** No trick is a blind gotcha: hazards
+  telegraph themselves (a rising spike, a cracking floor, a descending
+  ceiling) well before they become lethal.
+- **Moving-target acquisition.** The Fake Door level is a direct,
+  playable demonstration of a studied HCI finding: a relocating target
+  is reliably harder to acquire than a static one of the same size -- a
+  real extension of Fitts's Law.
+- **Real-time physics & continuous transformation (CG).** Axis-aligned
+  collision resolution and a position recomputed every frame from
+  velocity and gravity, the same "update coordinates every frame" idea
+  behind classic 2D transformation work, just driven by physics instead
+  of an eased animation curve.
