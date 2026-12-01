@@ -1,6 +1,6 @@
 """
 game/levels.py
-All 10 level definitions for Rigged, as plain data. Every level is a
+All 20 level definitions for Rigged, as plain data. Every level is a
 single screen (0-1000 x 0-700) and leans on a small, reusable set of
 "trick" primitives that game/play.py knows how to run:
 
@@ -14,14 +14,32 @@ single screen (0-1000 x 0-700) and leans on a small, reusable set of
   ceiling_drop         - a trigger column that arms a descending block over
                           a corridor; lethal only once mostly dropped, then
                           it retracts and re-arms, so no level can soft-lock
-  goal / goal_alt       - the real door, or a decoy door that is swapped for
-                           the real one (goal_alt) once the player approaches
+  goal / goal_alt       - the real door, hidden until the player gets within
+                           `goal_trigger_dist` of it, plus a decoy door drawn
+                           in the meantime so a single continuous corridor
+                           reveals the truth right as you reach it
+  saws                 - static circular blades, lethal on touch, forever
+  saw_patrols           - a blade that oscillates along one axis on a
+                           steady, fully predictable timer (not physics --
+                           a triangle wave, so its position at any elapsed
+                           time can be computed exactly, which is what the
+                           fairness simulation relies on)
+  blink_platforms       - a platform that is only solid during the "on"
+                           half of an on/off timer, with a brief color
+                           warning just before it turns off
+  theme                 - optional (bg_color, floor_color) override for
+                           levels 11-20, purely cosmetic
 
 Geometry is kept deliberately conservative throughout (gaps well inside a
 full jump's reach, every hazard telegraphed for well over its lethal
-threshold) because there is no way to interactively playtest pygame in
-the environment this was authored in -- fairness was designed in, not
-tuned by feel.
+threshold, every timed hazard's period long relative to the crossing it
+guards) because there is no way to interactively playtest pygame in the
+environment this was authored in -- fairness was designed in, and then
+checked with a headless physics simulation, rather than tuned by feel.
+
+No assets, code, art, or level layouts were copied from any commercial
+game. Saws, blinking floors, and patrol hazards are generic conventions
+of the trick-platformer genre, implemented here from scratch.
 """
 
 LEVELS = [
@@ -109,6 +127,129 @@ LEVELS = [
         "name": "Final Gauntlet",
         "hint": "Everything you've learned, back to back. Good luck.",
         "start": (60, 560),
+        "platforms": [(0, 610, 160, 50), (400, 610, 140, 50), (540, 610, 460, 50)],
+        "invisible_platforms": [(220, 610, 140, 30)],
+        "decoy_spikes": [(420, 610, 100, 26)],
+        "ceiling_drop": {
+            "zone": (560, 560, 20, 100),
+            "block_x": 650, "block_w": 70,
+            "drop_duration": 1.0, "hold_duration": 0.3, "retract_duration": 1.0,
+            "lethal_from": 0.8,
+        },
+        "goal": (700, 530, 50, 80),
+        "goal_alt": (900, 530, 50, 80),
+        "goal_trigger_dist": 90,
+    },
+    {
+        "name": "Saw Line",
+        "hint": "Round blades don't telegraph anything. Touch one, you're done -- so jump.",
+        "start": (60, 560),
+        "theme": ((214, 150, 150), (70, 35, 35)),
+        "platforms": [(0, 610, 1000, 50)],
+        "saws": [{"center": (300, 586), "radius": 24}, {"center": (550, 586), "radius": 24},
+                 {"center": (800, 586), "radius": 24}],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Patrol",
+        "hint": "That blade won't sit still. Watch its rhythm, then run past.",
+        "start": (60, 560),
+        "theme": ((230, 165, 90), (80, 50, 20)),
+        "platforms": [(0, 610, 1000, 50)],
+        "saw_patrols": [{"center": (500, 586), "radius": 24, "axis": "x", "range": 110, "speed": 150}],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Blackout",
+        "hint": "These floors blink. Catch them solid, or fall.",
+        "start": (60, 560),
+        "theme": ((48, 46, 64), (225, 225, 230)),
+        "platforms": [(0, 610, 260, 50), (740, 610, 260, 50)],
+        "blink_platforms": [
+            {"rect": (260, 610, 160, 24), "on_duration": 1.4, "off_duration": 1.0, "phase": 0.0},
+            {"rect": (420, 610, 160, 24), "on_duration": 1.4, "off_duration": 1.0, "phase": 0.5},
+            {"rect": (580, 610, 160, 24), "on_duration": 1.4, "off_duration": 1.0, "phase": 1.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Crumbling Blades",
+        "hint": "The floor gives way. Don't stop to admire the blade on the other side.",
+        "start": (60, 560),
+        "theme": ((190, 170, 120), (90, 60, 30)),
+        "platforms": [(0, 610, 140, 50), (670, 610, 330, 50)],
+        "collapsing": [(180, 610, 120, 30), (330, 610, 120, 30), (480, 610, 120, 30)],
+        "saws": [{"center": (850, 586), "radius": 18}],
+        "goal": (920, 530, 50, 80),
+    },
+    {
+        "name": "Reversed Blade",
+        "hint": "Reversed again -- and this time something's waiting on the far side.",
+        "start": (60, 560),
+        "theme": ((150, 120, 200), (40, 30, 60)),
+        "platforms": [(0, 610, 260, 50), (380, 610, 120, 30), (620, 610, 380, 50)],
+        "reverse_zone": (260, 480, 300, 180),
+        "saws": [{"center": (820, 586), "radius": 20}],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Low Ceiling Sprint",
+        "hint": "Sprint the corridor -- then don't celebrate too soon.",
+        "start": (60, 560),
+        "theme": ((120, 170, 190), (25, 45, 55)),
+        "platforms": [(0, 610, 1000, 50)],
+        "saws": [{"center": (260, 590), "radius": 20}, {"center": (700, 590), "radius": 20}],
+        "ceiling_drop": {
+            "zone": (330, 560, 20, 100),
+            "block_x": 450, "block_w": 70,
+            "drop_duration": 1.0, "hold_duration": 0.3, "retract_duration": 1.0,
+            "lethal_from": 0.8,
+        },
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Double Patrol",
+        "hint": "Two blades, two rhythms. Learn both before you run the gauntlet.",
+        "start": (60, 560),
+        "theme": ((200, 110, 140), (60, 20, 35)),
+        "platforms": [(0, 610, 1000, 50)],
+        "saw_patrols": [
+            {"center": (420, 586), "radius": 22, "axis": "x", "range": 90, "speed": 140},
+            {"center": (720, 586), "radius": 22, "axis": "x", "range": 90, "speed": 160, "phase": 0.6},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Vanishing Floor",
+        "hint": "Something here looks dangerous and isn't. Something else looks safe and isn't -- always.",
+        "start": (60, 560),
+        "theme": ((70, 70, 90), (210, 210, 220)),
+        "platforms": [(0, 610, 220, 50), (820, 610, 180, 50)],
+        "decoy_spikes": [(120, 610, 80, 26)],
+        "blink_platforms": [
+            {"rect": (220, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.0},
+            {"rect": (370, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.4},
+            {"rect": (520, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.8},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Mirror Door",
+        "hint": "Left is right in there. And the real door isn't where you think.",
+        "start": (60, 560),
+        "theme": ((110, 150, 110), (30, 45, 25)),
+        "platforms": [(0, 610, 1000, 50)],
+        "reverse_zone": (200, 480, 180, 180),
+        "saws": [{"center": (420, 590), "radius": 20}],
+        "goal": (460, 530, 50, 80),
+        "goal_alt": (900, 530, 50, 80),
+        "goal_trigger_dist": 100,
+    },
+    {
+        "name": "The Reckoning",
+        "hint": "Everything you've learned, back to back. This time there's nowhere left to hide it.",
+        "start": (60, 560),
+        "theme": ((26, 20, 26), (70, 64, 78)),
         "platforms": [(0, 610, 160, 50), (400, 610, 140, 50), (540, 610, 460, 50)],
         "invisible_platforms": [(220, 610, 140, 30)],
         "decoy_spikes": [(420, 610, 100, 26)],

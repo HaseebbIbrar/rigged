@@ -12,7 +12,25 @@ Shared with the rest of Rigged's toolkit: core/platformer.py (AABB
 physics), core/juice.py (screen shake, popups, pop/squash easing,
 pulse rings), core/particles.py (bursts), core/hud.py (header/footer/
 overlay chrome).
+
+Trick primitives this module understands (see game/levels.py for the
+full list and what each one means): platforms, collapsing, spike_triggers,
+reverse_zone, invisible_platforms, decoy_spikes, ceiling_drop, goal/
+goal_alt, plus three added for the level-11-to-20 expansion:
+
+  saws          - static circular hazards, lethal on touch, forever
+  saw_patrols   - a saw that oscillates along one axis on a steady
+                  back-and-forth timer (a triangle wave, not physics-
+                  simulated, so its position is always exactly
+                  predictable from elapsed time)
+  blink_platforms - a platform that is only solid during its "on" phase
+                     of an on/off timer, with a brief color warning
+                     just before it turns off
+
+A level can also carry an optional "theme": (bg_color, floor_color)
+pair used in place of the default palette, purely cosmetic.
 """
+import math
 import pygame
 from core.platformer import move_and_collide, GRAVITY, MAX_FALL
 from core.juice import ScreenShake, PopupManager, draw_pulse_ring
@@ -35,10 +53,14 @@ REVERSE_TINT = (150, 110, 220, 90)
 PLAYER_COLOR = (25, 25, 30)
 INVISIBLE_FILL_ALPHA = 34
 CEILING_COLOR = (70, 75, 95)
+SAW_BODY_COLOR = (40, 40, 46)
+SAW_RIM_COLOR = (205, 55, 50)
+BLINK_WARN_COLOR = (205, 70, 60)
 
 COLLAPSE_DELAY = 0.7
 SPIKE_RISE_DELAY = 0.4
 CEILING_TOP_Y = HEADER_H + 6
+BLINK_WARN_WINDOW = 0.35
 
 
 class Player:
@@ -64,15 +86,31 @@ def _make_level(data):
     ceiling_state = None
     if ceiling_cfg:
         ceiling_state = {"state": "idle", "timer": 0.0}
+    saws = []
+    for s in data.get("saws", []):
+        cx, cy = s["center"]
+        r = s["radius"]
+        saws.append({"center": (cx, cy), "radius": r,
+                     "rect": pygame.Rect(int(cx - r), int(cy - r), int(r * 2), int(r * 2))})
+    saw_patrols = [dict(sp) for sp in data.get("saw_patrols", [])]
+    blink = [
+        {"rect": pygame.Rect(b["rect"]), "on_duration": b.get("on_duration", 1.2),
+         "off_duration": b.get("off_duration", 0.9), "phase": b.get("phase", 0.0)}
+        for b in data.get("blink_platforms", [])
+    ]
     return {
         "data": data,
         "name": data["name"],
         "hint": data.get("hint", ""),
         "start": data["start"],
+        "theme": data.get("theme"),
         "static": [pygame.Rect(r) for r in data.get("platforms", [])],
         "invisible": [pygame.Rect(r) for r in data.get("invisible_platforms", [])],
         "illusory": [pygame.Rect(r) for r in data.get("illusory_gaps", [])],
         "decoy_spikes": [pygame.Rect(r) for r in data.get("decoy_spikes", [])],
+        "saws": saws,
+        "saw_patrols": saw_patrols,
+        "blink": blink,
         "goal": pygame.Rect(data["goal"]),
         "goal_alt": pygame.Rect(data["goal_alt"]) if has_fake_door else None,
         "goal_revealed": not has_fake_door,
@@ -91,11 +129,59 @@ def _make_level(data):
     }
 
 
-def _solids(level):
+def _triangle_offset(elapsed, amplitude, speed, phase=0.0):
+    """Position along a symmetric back-and-forth path of total amplitude
+    `amplitude` (i.e. swings between -amplitude and +amplitude around a
+    center), moving at a constant `speed` px/s. Pure function of elapsed
+    time, so a patrol hazard's position is always exactly predictable --
+    there is no physics simulation to desync it."""
+    if speed <= 0 or amplitude <= 0:
+        return 0.0
+    cycle = 4.0 * amplitude
+    d = ((elapsed + phase) * speed) % cycle
+    if d < amplitude:
+        return d
+    elif d < 2 * amplitude:
+        return 2 * amplitude - d
+    elif d < 3 * amplitude:
+        return -(d - 2 * amplitude)
+    else:
+        return -(4 * amplitude - d)
+
+
+def _patrol_rect(entry, elapsed):
+    r = entry["radius"]
+    cx, cy = entry["center"]
+    offset = _triangle_offset(elapsed, entry["range"], entry["speed"], entry.get("phase", 0.0))
+    if entry.get("axis", "x") == "x":
+        cx += offset
+    else:
+        cy += offset
+    return pygame.Rect(int(cx - r), int(cy - r), int(r * 2), int(r * 2)), (cx, cy)
+
+
+def _blink_phase_t(entry, elapsed):
+    period = entry["on_duration"] + entry["off_duration"]
+    return (elapsed + entry["phase"]) % period
+
+
+def _blink_on(entry, elapsed):
+    return _blink_phase_t(entry, elapsed) < entry["on_duration"]
+
+
+def _blink_warn(entry, elapsed):
+    t = _blink_phase_t(entry, elapsed)
+    return entry["on_duration"] - BLINK_WARN_WINDOW <= t < entry["on_duration"]
+
+
+def _solids(level, elapsed=0.0):
     solids = list(level["static"]) + list(level["invisible"]) + list(level["illusory"])
     for c in level["collapsing"]:
         if c["state"] != "gone":
             solids.append(c["rect"])
+    for b in level["blink"]:
+        if _blink_on(b, elapsed):
+            solids.append(b["rect"])
     return solids
 
 
@@ -126,6 +212,20 @@ def _ceiling_rect(level):
         return None, False
     rect = pygame.Rect(cfg["block_x"], CEILING_TOP_Y, cfg["block_w"], int(h))
     return rect, lethal
+
+
+def _draw_saw(canvas, center, radius, elapsed):
+    cx, cy = int(center[0]), int(center[1])
+    pygame.draw.circle(canvas, SAW_BODY_COLOR, (cx, cy), radius)
+    pygame.draw.circle(canvas, SAW_RIM_COLOR, (cx, cy), radius, width=4)
+    spin = elapsed * 6.0
+    for i in range(6):
+        ang = spin + i * (math.pi / 3)
+        x1 = cx + math.cos(ang) * (radius - 6)
+        y1 = cy + math.sin(ang) * (radius - 6)
+        x2 = cx + math.cos(ang) * (radius + 3)
+        y2 = cy + math.sin(ang) * (radius + 3)
+        pygame.draw.line(canvas, SAW_RIM_COLOR, (x1, y1), (x2, y2), 3)
 
 
 def play_level(screen, clock, level_data, level_number, total_levels):
@@ -200,7 +300,7 @@ def play_level(screen, clock, level_data, level_number, total_levels):
             player.coyote = 0.0
 
         player.vy = min(player.vy + GRAVITY * dt, MAX_FALL)
-        new_rect, grounded, _, _ = move_and_collide(player.rect, player.vx, player.vy, dt, _solids(level))
+        new_rect, grounded, _, _ = move_and_collide(player.rect, player.vx, player.vy, dt, _solids(level, elapsed))
         player.rect = new_rect
         if grounded:
             player.vy = 0.0
@@ -260,6 +360,15 @@ def play_level(screen, clock, level_data, level_number, total_levels):
             if c_lethal and c_rect and player.rect.colliderect(c_rect):
                 died_this_frame = True
 
+        for s in level["saws"]:
+            if player.rect.colliderect(s["rect"]):
+                died_this_frame = True
+
+        for sp in level["saw_patrols"]:
+            rect, _ = _patrol_rect(sp, elapsed)
+            if player.rect.colliderect(rect):
+                died_this_frame = True
+
         if not level["goal_revealed"]:
             dist = ((player.rect.centerx - level["goal"].centerx) ** 2 +
                     (player.rect.centery - level["goal"].centery) ** 2) ** 0.5
@@ -281,7 +390,11 @@ def play_level(screen, clock, level_data, level_number, total_levels):
         popups.update(dt)
         burst.update(dt)
 
-        canvas.fill(BG_COLOR)
+        theme = level.get("theme")
+        bg_color = theme[0] if theme else BG_COLOR
+        floor_color = theme[1] if theme else FLOOR_COLOR
+
+        canvas.fill(bg_color)
         draw_header(canvas, font_title, font_small,
                     f"Rigged — Level {level_number}/{total_levels}: {level['name']}", level["hint"])
 
@@ -293,23 +406,40 @@ def play_level(screen, clock, level_data, level_number, total_levels):
         canvas.blit(font.render(info, True, (60, 60, 65)), (16, HEADER_H + 6))
 
         for r in level["static"]:
-            pygame.draw.rect(canvas, FLOOR_COLOR, r, border_radius=4)
+            pygame.draw.rect(canvas, floor_color, r, border_radius=4)
         for c in level["collapsing"]:
             if c["state"] == "gone":
                 continue
-            color = FLOOR_COLOR if c["state"] == "idle" else lerp_color(FLOOR_COLOR, FLOOR_WARN, min(1.0, c["timer"] / COLLAPSE_DELAY))
+            color = floor_color if c["state"] == "idle" else lerp_color(floor_color, FLOOR_WARN, min(1.0, c["timer"] / COLLAPSE_DELAY))
             pygame.draw.rect(canvas, color, c["rect"], border_radius=4)
 
         for r in level["invisible"]:
             hint_surf = pygame.Surface(r.size, pygame.SRCALPHA)
-            hint_surf.fill((*FLOOR_COLOR, INVISIBLE_FILL_ALPHA))
+            hint_surf.fill((*floor_color, INVISIBLE_FILL_ALPHA))
             canvas.blit(hint_surf, r.topleft)
-            pygame.draw.rect(canvas, (*FLOOR_COLOR[:3],), r, width=1)
+            pygame.draw.rect(canvas, floor_color, r, width=1)
 
         for r in level["illusory"]:
             pygame.draw.rect(canvas, (200, 200, 195), r, width=1)
             for x in range(r.left + 6, r.right, 14):
                 pygame.draw.line(canvas, (205, 205, 200), (x, r.top), (x + 6, r.top), 2)
+
+        for b in level["blink"]:
+            on = _blink_on(b, elapsed)
+            if on:
+                color = lerp_color(floor_color, BLINK_WARN_COLOR, 0.6) if _blink_warn(b, elapsed) else floor_color
+                pygame.draw.rect(canvas, color, b["rect"], border_radius=4)
+            else:
+                outline = pygame.Surface(b["rect"].size, pygame.SRCALPHA)
+                pygame.draw.rect(outline, (*floor_color, 70), outline.get_rect(), width=2, border_radius=4)
+                canvas.blit(outline, b["rect"].topleft)
+
+        for s in level["saws"]:
+            _draw_saw(canvas, s["center"], s["radius"], elapsed)
+
+        for sp in level["saw_patrols"]:
+            _, center = _patrol_rect(sp, elapsed)
+            _draw_saw(canvas, center, sp["radius"], elapsed)
 
         for r in level["decoy_spikes"]:
             n = max(2, r.width // 30)

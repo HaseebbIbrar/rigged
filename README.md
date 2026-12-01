@@ -51,7 +51,7 @@ per-level and total death counter instead of a game-over screen. Your
 best (fewest deaths, then fastest time) result per level and your best
 full clear are saved to `stats.json`.
 
-## The 10 levels
+## The 20 levels
 
 | # | Level | The trick |
 |---|---|---|
@@ -65,6 +65,24 @@ full clear are saved to `stats.json`.
 | 8 | Ceiling Drop | A corridor seals from above on a timer; sprint through, it always re-opens |
 | 9 | Illusory Gap | A pit that isn't a pit at all -- the "missing" floor is solid |
 | 10 | Final Gauntlet | Everything above, back to back, in one finale |
+| 11 | Saw Line | Static spinning blades, lethal on touch -- jump them |
+| 12 | Patrol | A blade sweeps back and forth on a fixed rhythm -- learn it, then run |
+| 13 | Blackout | Floors blink on and off on a timer -- cross them, don't trust them |
+| 14 | Crumbling Blades | The classic crumbling floor, now with a blade waiting on the far side |
+| 15 | Reversed Blade | A reverse-controls zone with a blade past the exit -- don't let go too soon |
+| 16 | Low Ceiling Sprint | Blades bracket a low corridor and a timed ceiling drop waits at the end |
+| 17 | Double Patrol | Two patrolling blades on independent, offset rhythms |
+| 18 | Vanishing Floor | Decoy spikes and blinking floors together -- nothing here is what it looks like |
+| 19 | Mirror Door | A reverse zone, a blade, and a relocating real door, all at once |
+| 20 | The Reckoning | Every trick in the game, back to back, with no second warning |
+
+**New mechanics (levels 11-20):** circular saw hazards (static and
+patrolling, on a deterministic triangle-wave sweep) and blink
+platforms (on/off floors with a brief colour-shift warning before they
+vanish), plus per-level colour theming. Like everything else in this
+project, these are original implementations of generic trick-platformer
+conventions -- no assets, code, or level layouts were copied from any
+commercial game.
 
 ## Project structure
 
@@ -81,7 +99,7 @@ Rigged/
     stats.py                     tiny JSON-backed best-per-level / best-full-clear table
     hud.py                        header/footer/back button, results overlay panel
   game/
-    levels.py              all 10 level definitions, as plain data
+    levels.py              all 20 level definitions, as plain data
     play.py                  the live gameplay loop: physics, every trick mechanic, rendering
 ```
 
