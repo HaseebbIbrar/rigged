@@ -71,10 +71,17 @@ LEVELS = [
     },
     {
         "name": "Reverse Controls",
-        "hint": "The tinted zone reverses left and right. Think before you move.",
+        "hint": "The tinted zone reverses left and right. Get a feel for it on solid ground first.",
         "start": (60, 560),
         "platforms": [(0, 610, 260, 50), (380, 610, 120, 30), (620, 610, 380, 50)],
-        "reverse_zone": (260, 480, 300, 180),
+        # Starts 60px before platform 1 ends, so there's a short stretch of
+        # solid ground to feel out the reversed controls before the first
+        # jump commits you. Ends 40px into platform 3's solid ground, so
+        # control reverts to normal while standing still, never mid-air --
+        # both gaps (260-380 and 500-620, each well under a full jump's
+        # ~198px reach) are now fully inside the zone, so the reversal can
+        # never flip mid-flight over a gap.
+        "reverse_zone": (200, 480, 460, 180),
         "goal": (900, 530, 50, 80),
     },
     {

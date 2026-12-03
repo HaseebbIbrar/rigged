@@ -2,16 +2,23 @@
 game/play.py
 The live gameplay loop for a single Rigged level. One call to
 play_level() runs exactly one level to completion: it returns the moment
-the player either reaches the goal ("cleared") or backs out to the title
-screen ("quit"), along with how many times they died and how long it
+the player either reaches the goal ("cleared") or quits from the pause
+menu ("quit"), along with how many times they died and how long it
 took. Sequencing across levels, the between-level "Level Clear!" screen,
 and the title/finale screens all live in main.py -- this module only
 knows how to run one level.
 
+Visual style: a flat, minimal look -- a single solid "room" color behind
+everything, darker solid platforms, a plain silhouette player, a plain
+light door, and chrome limited to two small top-left icon buttons
+(pause / restart) plus a per-chapter row of progress dots. No header,
+footer, or on-screen stat text, in keeping with that minimal style.
+All of it (icons, dots, palette) is built from scratch here -- original
+glyphs and colors, not traced from any reference or commercial game.
+
 Shared with the rest of Rigged's toolkit: core/platformer.py (AABB
 physics), core/juice.py (screen shake, popups, pop/squash easing,
-pulse rings), core/particles.py (bursts), core/hud.py (header/footer/
-overlay chrome).
+pulse rings), core/particles.py (bursts).
 
 Trick primitives this module understands (see game/levels.py for the
 full list and what each one means): platforms, collapsing, spike_triggers,
@@ -36,30 +43,58 @@ from core.platformer import move_and_collide, GRAVITY, MAX_FALL
 from core.juice import ScreenShake, PopupManager, draw_pulse_ring
 from core.particles import ParticleBurst
 from core.transform import lerp_color
-from core.hud import draw_header, draw_footer, draw_overlay_panel, back_clicked, WIDTH, HEIGHT, HEADER_H
+from core.hud import WIDTH, HEIGHT
 
 MOVE_SPEED = 320.0
 JUMP_VEL = -680.0
 COYOTE_TIME = 0.1
 PLAYER_W, PLAYER_H = 26, 42
 
-BG_COLOR = (248, 246, 240)
-FLOOR_COLOR = (45, 45, 52)
+# ---- flat, minimal default palette (levels 11-20 may override bg/floor
+# via their own "theme") ----
+BG_COLOR = (253, 142, 87)
+FLOOR_COLOR = (217, 91, 43)
 FLOOR_WARN = (205, 70, 60)
 SPIKE_COLOR = (205, 55, 50)
 DECOY_SPIKE_COLOR = (150, 110, 108)
-DOOR_COLOR = (70, 170, 110)
+DOOR_COLOR = (200, 200, 200)
 REVERSE_TINT = (150, 110, 220, 90)
-PLAYER_COLOR = (25, 25, 30)
+PLAYER_COLOR = (0, 0, 0)
 INVISIBLE_FILL_ALPHA = 34
 CEILING_COLOR = (70, 75, 95)
 SAW_BODY_COLOR = (40, 40, 46)
 SAW_RIM_COLOR = (205, 55, 50)
 BLINK_WARN_COLOR = (205, 70, 60)
+GOAL_RING_COLOR = (252, 249, 101)
+
+# ---- chrome: two small icon buttons (top-left) + a per-chapter
+# progress-dot row (top-center). A constant dark maroon so they read
+# clearly over any of the 20 per-level palettes. ----
+CHAPTER_SIZE = 5
+BUTTON_COLOR = (109, 17, 2)
+BUTTON_SHADOW = (44, 7, 1)
+ICON_CREAM = (252, 249, 101)
+DOT_FILLED = (20, 14, 10)
+DOT_EMPTY_BORDER = (20, 14, 10)
+
+PAUSE_BAR_W, PAUSE_BAR_H, PAUSE_GAP = 16, 48, 10
+PAUSE_X, PAUSE_Y = 20, 20
+PAUSE_HIT_RECT = pygame.Rect(PAUSE_X - 6, PAUSE_Y - 6,
+                              PAUSE_BAR_W * 2 + PAUSE_GAP + 12, PAUSE_BAR_H + 12)
+
+RESTART_SIZE = 58
+RESTART_X = PAUSE_X + PAUSE_BAR_W * 2 + PAUSE_GAP + 20
+RESTART_Y = 14
+RESTART_RECT = pygame.Rect(RESTART_X, RESTART_Y, RESTART_SIZE, RESTART_SIZE)
+
+DOT_SIZE, DOT_GAP = 22, 8
+_DOTS_W = CHAPTER_SIZE * DOT_SIZE + (CHAPTER_SIZE - 1) * DOT_GAP
+DOTS_X = WIDTH // 2 - _DOTS_W // 2
+DOTS_Y = 24
 
 COLLAPSE_DELAY = 0.7
 SPIKE_RISE_DELAY = 0.4
-CEILING_TOP_Y = HEADER_H + 6
+CEILING_TOP_Y = 20
 BLINK_WARN_WINDOW = 0.35
 
 
@@ -228,23 +263,114 @@ def _draw_saw(canvas, center, radius, elapsed):
         pygame.draw.line(canvas, SAW_RIM_COLOR, (x1, y1), (x2, y2), 3)
 
 
+# ---------------- flat minimal chrome: icon buttons + progress dots ----------------
+
+def _draw_restart_icon(canvas, center, radius, color, width=4):
+    """A clockwise refresh arrow: a ~290-degree ring with a small
+    triangular arrowhead at its leading end."""
+    cx, cy = center
+    rect = pygame.Rect(cx - radius, cy - radius, radius * 2, radius * 2)
+    start_deg, end_deg = -55, 235
+    pygame.draw.arc(canvas, color, rect, math.radians(start_deg), math.radians(end_deg), width)
+    tip_ang = math.radians(start_deg)
+    tip = (cx + radius * math.cos(tip_ang), cy - radius * math.sin(tip_ang))
+    a_ang = tip_ang - math.radians(34)
+    b_ang = tip_ang + math.radians(28)
+    a = (cx + (radius + 7) * math.cos(a_ang), cy - (radius + 7) * math.sin(a_ang))
+    b = (cx + (radius - 7) * math.cos(b_ang), cy - (radius - 7) * math.sin(b_ang))
+    pygame.draw.polygon(canvas, color, [tip, a, b])
+
+
+def _draw_pause_icon(canvas, hover):
+    for i in range(2):
+        x = PAUSE_X + i * (PAUSE_BAR_W + PAUSE_GAP)
+        bar = pygame.Rect(x, PAUSE_Y, PAUSE_BAR_W, PAUSE_BAR_H)
+        shadow = pygame.Rect(x + 3, PAUSE_Y + 4, PAUSE_BAR_W, PAUSE_BAR_H)
+        pygame.draw.rect(canvas, BUTTON_SHADOW, shadow, border_radius=4)
+        color = (150, 40, 20) if hover else BUTTON_COLOR
+        pygame.draw.rect(canvas, color, bar, border_radius=4)
+
+
+def _draw_restart_button(canvas, hover):
+    shadow = RESTART_RECT.move(3, 4)
+    pygame.draw.rect(canvas, BUTTON_SHADOW, shadow, border_radius=12)
+    color = (150, 40, 20) if hover else BUTTON_COLOR
+    pygame.draw.rect(canvas, color, RESTART_RECT, border_radius=12)
+    _draw_restart_icon(canvas, RESTART_RECT.center, RESTART_SIZE // 2 - 14, ICON_CREAM, width=4)
+
+
+def _draw_dots(canvas, level_number):
+    pos = (level_number - 1) % CHAPTER_SIZE
+    for i in range(CHAPTER_SIZE):
+        x = DOTS_X + i * (DOT_SIZE + DOT_GAP)
+        r = pygame.Rect(x, DOTS_Y, DOT_SIZE, DOT_SIZE)
+        if i <= pos:
+            pygame.draw.rect(canvas, DOT_FILLED, r, border_radius=3)
+        else:
+            pygame.draw.rect(canvas, DOT_EMPTY_BORDER, r, width=3, border_radius=3)
+
+
+def _draw_banner(canvas, font, text, alpha):
+    if not text or alpha <= 0:
+        return
+    surf = font.render(text, True, (250, 245, 235))
+    pad_x, pad_y = 18, 10
+    panel = pygame.Surface((surf.get_width() + pad_x * 2, surf.get_height() + pad_y * 2), pygame.SRCALPHA)
+    panel.fill((20, 14, 10, int(190 * alpha)))
+    panel.blit(surf, (pad_x, pad_y))
+    canvas.blit(panel, (WIDTH // 2 - panel.get_width() // 2, 100))
+
+
+def _draw_pause_overlay(canvas, font_title, font, hovered):
+    overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+    overlay.fill((30, 16, 8, 195))
+    canvas.blit(overlay, (0, 0))
+
+    title_surf = font_title.render("Paused", True, (250, 245, 235))
+    canvas.blit(title_surf, (WIDTH // 2 - title_surf.get_width() // 2, HEIGHT // 2 - 150))
+
+    hint = font.render("Arrows/A-D move  |  Space/W/Up jump  |  R restart", True, (240, 222, 205))
+    canvas.blit(hint, (WIDTH // 2 - hint.get_width() // 2, HEIGHT // 2 - 96))
+
+    labels = ["Resume", "Restart Level", "Quit"]
+    btn_w, btn_h, gap = 220, 54, 16
+    by = HEIGHT // 2 - 40
+    rects = []
+    for label in labels:
+        r = pygame.Rect(0, 0, btn_w, btn_h)
+        r.center = (WIDTH // 2, by)
+        is_hot = hovered == label
+        shadow = r.move(3, 4)
+        pygame.draw.rect(canvas, BUTTON_SHADOW, shadow, border_radius=10)
+        pygame.draw.rect(canvas, (150, 40, 20) if is_hot else BUTTON_COLOR, r, border_radius=10)
+        label_surf = font.render(label, True, (250, 245, 235))
+        canvas.blit(label_surf, label_surf.get_rect(center=r.center))
+        rects.append((label, r))
+        by += btn_h + gap
+    return rects
+
+
 def play_level(screen, clock, level_data, level_number, total_levels):
-    """Run one level until the player clears it or backs out. Returns
-    {"outcome": "cleared" | "quit", "deaths": int, "time": float}."""
-    font_title = pygame.font.SysFont("arial", 26, bold=True)
+    """Run one level until the player clears it or quits from the pause
+    menu. Returns {"outcome": "cleared" | "quit", "deaths": int, "time": float}."""
+    font_title = pygame.font.SysFont("arial", 30, bold=True)
     font = pygame.font.SysFont("arial", 18)
-    font_small = pygame.font.SysFont("arial", 15)
+    font_banner = pygame.font.SysFont("arial", 17)
 
     shake = ScreenShake()
     popups = PopupManager()
     burst = ParticleBurst()
     canvas = pygame.Surface((WIDTH, HEIGHT))
-    restart_rect = pygame.Rect(WIDTH - 150, 14, 130, 36)
 
     level = _make_level(level_data)
     player = Player(level["start"])
     elapsed = 0.0
     total_deaths = 0
+    paused = False
+    banner_text = ""
+    banner_timer = 0.0
+    banner_duration = 1.0
+    hovered_btn = None
 
     def reset_level():
         nonlocal level, player
@@ -260,11 +386,20 @@ def play_level(screen, clock, level_data, level_number, total_levels):
         shake.trigger(0.45)
         reset_level()
 
+    def show_banner(text, seconds=3.0):
+        nonlocal banner_text, banner_timer, banner_duration
+        banner_text = text
+        banner_timer = seconds
+        banner_duration = seconds
+
+    if level["hint"]:
+        show_banner(level["hint"], 3.2)
+
     while True:
         dt = min(clock.tick(60) / 1000.0, 0.033)
-        elapsed += dt
         mouse_pos = pygame.mouse.get_pos()
         jump_queued = False
+        want_restart = False
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -273,137 +408,146 @@ def play_level(screen, clock, level_data, level_number, total_levels):
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
                 jump_queued = True
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                reset_level()
+                want_restart = True
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                return {"outcome": "quit", "deaths": level["deaths"], "time": elapsed}
+                paused = not paused
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if back_clicked(mouse_pos):
-                    return {"outcome": "quit", "deaths": level["deaths"], "time": elapsed}
-                if restart_rect.collidepoint(mouse_pos):
-                    reset_level()
+                if PAUSE_HIT_RECT.collidepoint(mouse_pos):
+                    paused = not paused
+                elif RESTART_RECT.collidepoint(mouse_pos):
+                    want_restart = True
+                elif paused and hovered_btn:
+                    if hovered_btn == "Resume":
+                        paused = False
+                    elif hovered_btn == "Restart Level":
+                        want_restart = True
+                        paused = False
+                    elif hovered_btn == "Quit":
+                        return {"outcome": "quit", "deaths": level["deaths"], "time": elapsed}
 
-        keys = pygame.key.get_pressed()
-        move_dir = 0
-        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-            move_dir -= 1
-        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-            move_dir += 1
-        if level["reverse_zone"] and level["reverse_zone"].collidepoint(player.rect.center):
-            move_dir = -move_dir
-        if move_dir != 0:
-            player.facing = move_dir
-        player.vx = move_dir * MOVE_SPEED
+        # R always restarts instantly, even while paused -- dying/restarting
+        # costs nothing, by design.
+        if want_restart:
+            reset_level()
+            paused = False
 
-        if jump_queued and (player.grounded or player.coyote > 0):
-            player.vy = JUMP_VEL
-            player.grounded = False
-            player.coyote = 0.0
+        if not paused:
+            elapsed += dt
+            keys = pygame.key.get_pressed()
+            move_dir = 0
+            if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+                move_dir -= 1
+            if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+                move_dir += 1
+            if level["reverse_zone"] and level["reverse_zone"].collidepoint(player.rect.center):
+                move_dir = -move_dir
+            if move_dir != 0:
+                player.facing = move_dir
+            player.vx = move_dir * MOVE_SPEED
 
-        player.vy = min(player.vy + GRAVITY * dt, MAX_FALL)
-        new_rect, grounded, _, _ = move_and_collide(player.rect, player.vx, player.vy, dt, _solids(level, elapsed))
-        player.rect = new_rect
-        if grounded:
-            player.vy = 0.0
-            player.coyote = COYOTE_TIME
-            player.grounded = True
-        else:
-            player.grounded = False
-            player.coyote = max(0.0, player.coyote - dt)
+            if jump_queued and (player.grounded or player.coyote > 0):
+                player.vy = JUMP_VEL
+                player.grounded = False
+                player.coyote = 0.0
 
-        for c in level["collapsing"]:
-            if c["state"] == "idle" and player.grounded and abs(player.rect.bottom - c["rect"].top) <= 2 \
-                    and player.rect.right > c["rect"].left and player.rect.left < c["rect"].right:
-                c["state"] = "crumbling"
-                c["timer"] = 0.0
-            elif c["state"] == "crumbling":
-                c["timer"] += dt
-                if c["timer"] >= COLLAPSE_DELAY:
-                    c["state"] = "gone"
+            player.vy = min(player.vy + GRAVITY * dt, MAX_FALL)
+            new_rect, grounded, _, _ = move_and_collide(player.rect, player.vx, player.vy, dt, _solids(level, elapsed))
+            player.rect = new_rect
+            if grounded:
+                player.vy = 0.0
+                player.coyote = COYOTE_TIME
+                player.grounded = True
+            else:
+                player.grounded = False
+                player.coyote = max(0.0, player.coyote - dt)
 
-        died_this_frame = False
-        for t in level["spike_triggers"]:
-            if t["state"] == "idle" and t["zone"].colliderect(player.rect):
-                t["state"] = "rising"
-                t["timer"] = 0.0
-            elif t["state"] in ("rising", "risen"):
-                t["timer"] += dt
-                progress = min(1.0, t["timer"] / t["delay"])
-                if progress >= 1.0:
-                    t["state"] = "risen"
-                if progress >= 0.8:
-                    rise_h = int(t["spike"].height * min(1.0, progress))
-                    hazard = pygame.Rect(t["spike"].x, t["spike"].bottom - rise_h, t["spike"].width, rise_h)
-                    if player.rect.colliderect(hazard):
-                        died_this_frame = True
+            for c in level["collapsing"]:
+                if c["state"] == "idle" and player.grounded and abs(player.rect.bottom - c["rect"].top) <= 2 \
+                        and player.rect.right > c["rect"].left and player.rect.left < c["rect"].right:
+                    c["state"] = "crumbling"
+                    c["timer"] = 0.0
+                elif c["state"] == "crumbling":
+                    c["timer"] += dt
+                    if c["timer"] >= COLLAPSE_DELAY:
+                        c["state"] = "gone"
 
-        if level["ceiling_cfg"]:
-            cfg, st = level["ceiling_cfg"], level["ceiling"]
-            if st["state"] == "idle" and cfg["zone"] and pygame.Rect(cfg["zone"]).colliderect(player.rect):
-                st["state"] = "dropping"
-                st["timer"] = 0.0
-            elif st["state"] == "dropping":
-                st["timer"] += dt
-                if st["timer"] >= cfg["drop_duration"]:
-                    st["state"] = "held"
+            died_this_frame = False
+            for t in level["spike_triggers"]:
+                if t["state"] == "idle" and t["zone"].colliderect(player.rect):
+                    t["state"] = "rising"
+                    t["timer"] = 0.0
+                elif t["state"] in ("rising", "risen"):
+                    t["timer"] += dt
+                    progress = min(1.0, t["timer"] / t["delay"])
+                    if progress >= 1.0:
+                        t["state"] = "risen"
+                    if progress >= 0.8:
+                        rise_h = int(t["spike"].height * min(1.0, progress))
+                        hazard = pygame.Rect(t["spike"].x, t["spike"].bottom - rise_h, t["spike"].width, rise_h)
+                        if player.rect.colliderect(hazard):
+                            died_this_frame = True
+
+            if level["ceiling_cfg"]:
+                cfg, st = level["ceiling_cfg"], level["ceiling"]
+                if st["state"] == "idle" and cfg["zone"] and pygame.Rect(cfg["zone"]).colliderect(player.rect):
+                    st["state"] = "dropping"
                     st["timer"] = 0.0
-            elif st["state"] == "held":
-                st["timer"] += dt
-                if st["timer"] >= cfg["hold_duration"]:
-                    st["state"] = "retracting"
-                    st["timer"] = 0.0
-            elif st["state"] == "retracting":
-                st["timer"] += dt
-                if st["timer"] >= cfg["retract_duration"]:
-                    st["state"] = "idle"
-                    st["timer"] = 0.0
-            c_rect, c_lethal = _ceiling_rect(level)
-            if c_lethal and c_rect and player.rect.colliderect(c_rect):
+                elif st["state"] == "dropping":
+                    st["timer"] += dt
+                    if st["timer"] >= cfg["drop_duration"]:
+                        st["state"] = "held"
+                        st["timer"] = 0.0
+                elif st["state"] == "held":
+                    st["timer"] += dt
+                    if st["timer"] >= cfg["hold_duration"]:
+                        st["state"] = "retracting"
+                        st["timer"] = 0.0
+                elif st["state"] == "retracting":
+                    st["timer"] += dt
+                    if st["timer"] >= cfg["retract_duration"]:
+                        st["state"] = "idle"
+                        st["timer"] = 0.0
+                c_rect, c_lethal = _ceiling_rect(level)
+                if c_lethal and c_rect and player.rect.colliderect(c_rect):
+                    died_this_frame = True
+
+            for s in level["saws"]:
+                if player.rect.colliderect(s["rect"]):
+                    died_this_frame = True
+
+            for sp in level["saw_patrols"]:
+                rect, _ = _patrol_rect(sp, elapsed)
+                if player.rect.colliderect(rect):
+                    died_this_frame = True
+
+            if not level["goal_revealed"]:
+                dist = ((player.rect.centerx - level["goal"].centerx) ** 2 +
+                        (player.rect.centery - level["goal"].centery) ** 2) ** 0.5
+                if dist <= level["goal_trigger_dist"]:
+                    level["goal_revealed"] = True
+                    shake.trigger(0.4)
+                    popups.spawn(level["goal"].centerx, level["goal"].centery - 20, "Not real!", (230, 100, 90))
+                    burst.spawn(level["goal"].centerx, level["goal"].centery, (230, 100, 90), count=24)
+
+            if player.rect.top > HEIGHT:
                 died_this_frame = True
 
-        for s in level["saws"]:
-            if player.rect.colliderect(s["rect"]):
-                died_this_frame = True
+            if died_this_frame:
+                die()
+            elif _current_goal(level).colliderect(player.rect):
+                return {"outcome": "cleared", "deaths": level["deaths"], "time": elapsed}
 
-        for sp in level["saw_patrols"]:
-            rect, _ = _patrol_rect(sp, elapsed)
-            if player.rect.colliderect(rect):
-                died_this_frame = True
-
-        if not level["goal_revealed"]:
-            dist = ((player.rect.centerx - level["goal"].centerx) ** 2 +
-                    (player.rect.centery - level["goal"].centery) ** 2) ** 0.5
-            if dist <= level["goal_trigger_dist"]:
-                level["goal_revealed"] = True
-                shake.trigger(0.4)
-                popups.spawn(level["goal"].centerx, level["goal"].centery - 20, "Not real!", (230, 100, 90))
-                burst.spawn(level["goal"].centerx, level["goal"].centery, (230, 100, 90), count=24)
-
-        if player.rect.top > HEIGHT:
-            died_this_frame = True
-
-        if died_this_frame:
-            die()
-        elif _current_goal(level).colliderect(player.rect):
-            return {"outcome": "cleared", "deaths": level["deaths"], "time": elapsed}
-
-        shake.update(dt)
-        popups.update(dt)
-        burst.update(dt)
+            shake.update(dt)
+            popups.update(dt)
+            burst.update(dt)
+            if banner_timer > 0:
+                banner_timer -= dt
 
         theme = level.get("theme")
         bg_color = theme[0] if theme else BG_COLOR
         floor_color = theme[1] if theme else FLOOR_COLOR
 
         canvas.fill(bg_color)
-        draw_header(canvas, font_title, font_small,
-                    f"Rigged — Level {level_number}/{total_levels}: {level['name']}", level["hint"])
-
-        pygame.draw.rect(canvas, (90, 110, 170), restart_rect, border_radius=6)
-        canvas.blit(font_small.render("Restart (R)", True, (255, 255, 255)),
-                    font_small.render("Restart (R)", True, (255, 255, 255)).get_rect(center=restart_rect.center))
-
-        info = f"Deaths this level: {level['deaths']}    Total deaths: {total_deaths}    Time: {elapsed:.0f}s"
-        canvas.blit(font.render(info, True, (60, 60, 65)), (16, HEADER_H + 6))
 
         for r in level["static"]:
             pygame.draw.rect(canvas, floor_color, r, border_radius=4)
@@ -478,19 +622,33 @@ def play_level(screen, clock, level_data, level_number, total_levels):
         current_goal = _current_goal(level)
         if level["goal_revealed"] or level["goal_alt"] is None:
             draw_pulse_ring(canvas, current_goal.center, max(current_goal.width, current_goal.height) * 0.75,
-                             (100, 200, 140))
+                             GOAL_RING_COLOR)
         pygame.draw.rect(canvas, DOOR_COLOR, current_goal, border_radius=6)
-        pygame.draw.rect(canvas, (30, 90, 60), current_goal, width=3, border_radius=6)
-        pygame.draw.circle(canvas, (255, 255, 255), (current_goal.right - 10, current_goal.centery), 3)
 
         pygame.draw.rect(canvas, PLAYER_COLOR, player.rect, border_radius=8)
         pygame.draw.circle(canvas, PLAYER_COLOR, (player.rect.centerx, player.rect.top - 6), 10)
-        eye_x = player.rect.centerx + (4 if player.facing >= 0 else -4)
-        pygame.draw.circle(canvas, (255, 255, 255), (eye_x, player.rect.top - 7), 2)
 
         burst.draw(canvas)
         popups.draw(canvas, font)
-        draw_footer(canvas, font_small, "R to restart instantly -- dying costs nothing but a moment.")
+
+        pause_hover = PAUSE_HIT_RECT.collidepoint(mouse_pos) and not paused
+        restart_hover = RESTART_RECT.collidepoint(mouse_pos) and not paused
+        _draw_pause_icon(canvas, pause_hover)
+        _draw_restart_button(canvas, restart_hover)
+        _draw_dots(canvas, level_number)
+
+        if not paused and banner_timer > 0:
+            alpha = min(1.0, banner_timer / min(0.4, banner_duration))
+            _draw_banner(canvas, font_banner, banner_text, alpha)
+
+        hovered_btn = None
+        if paused:
+            btn_rects = _draw_pause_overlay(canvas, font_title, font, hovered_btn)
+            for label, r in btn_rects:
+                if r.collidepoint(mouse_pos):
+                    hovered_btn = label
+            if hovered_btn:
+                _draw_pause_overlay(canvas, font_title, font, hovered_btn)
 
         screen.fill((0, 0, 0))
         screen.blit(canvas, shake.offset())
