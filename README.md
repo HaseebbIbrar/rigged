@@ -51,6 +51,48 @@ per-level and total death counter instead of a game-over screen. Your
 best (fewest deaths, then fastest time) result per level and your best
 full clear are saved to `stats.json`.
 
+## 3D Mode
+
+Per the instructor's recommendation, Rigged also ships as a full 3D
+engine rewrite (not a cosmetic reskin): the same 20 levels, the same
+physics, the same proven-fair hazard timing -- now rendered and played
+in 3D with [Ursina](https://www.ursinaengine.org/) (built on Panda3D).
+
+**Nothing about gameplay changed to get here.** `game3d/play3d.py`
+imports `move_and_collide`, `GRAVITY`, every hazard helper, and all 20
+level definitions directly from the original `core/` and `game/`
+modules -- the exact pixel-space math already verified fair by the
+headless simulation. The only new code is a presentation layer:
+`core3d/conv.py` converts pixel coordinates to 3D world units with a
+single uniform scale factor (which preserves every jump arc and timing
+ratio exactly), and `game3d/play3d.py` builds and syncs a 3D Entity for
+every platform, hazard, and the player, reusing the 2D update loop
+line-for-line. Player movement stays locked to X/jump; depth (Z) is a
+fixed cosmetic band, so it's "2.5D gameplay, full 3D rendering."
+
+```bash
+# from inside this folder (Rigged/)
+pip install ursina
+python main3d.py
+```
+
+**Controls:** same as the 2D game (arrows/A-D, Space/Up/W to jump, R to
+restart, Esc to quit) with a camera that follows the player.
+
+Project files:
+  core3d/
+    conv.py                pixel-space <-> 3D world-space conversion
+  game3d/
+    play3d.py                3D Entity construction + per-frame sync,
+                              driving the original 2D gameplay loop
+  main3d.py                   real windowed entry point (chase camera, HUD,
+                               level-to-level progression)
+  tools/bot_playthrough_3d.py   headless autopilot smoke test: drives the
+                               real 3D update loop (not a separate
+                               simulation) to confirm levels are reachable
+                               and the integration (input, collision,
+                               death/reset, goal) behaves correctly
+
 ## The 20 levels
 
 | # | Level | The trick |
