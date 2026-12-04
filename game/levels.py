@@ -61,35 +61,51 @@ LEVELS = [
     },
     {
         "name": "First Gap",
-        "hint": "A short gap. One confident jump clears it.",
+        "hint": "A real gap now -- time the jump, don't just walk into it.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
-        "platforms": [(0, 610, 380, 50), (520, 610, 480, 50)],
+        # 175px gap (a plain jump's max reach is ~198px) -- jump window
+        # verified ~60px / 0.19s wide with a headless sim, so it takes a
+        # real jump but isn't frame-perfect.
+        "platforms": [(0, 610, 380, 50), (555, 610, 445, 50)],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "Low Step",
-        "hint": "Drop into the notch, then jump back up the far side.",
+        "hint": "Down into the notch, across, then back up -- two jumps, not one.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
-        "platforms": [(0, 610, 260, 50), (260, 680, 300, 20), (560, 610, 440, 50)],
+        # Now a real gap on both sides of the lower notch (90px each),
+        # not a flush step -- verified clearable with a headless sim.
+        "platforms": [(0, 610, 220, 50), (310, 680, 170, 20), (570, 610, 430, 50)],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "Stair Up",
-        "hint": "Up a ledge, then back down the other side.",
+        "hint": "Two ledges up, then an easy drop back down.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
-        "platforms": [(0, 610, 220, 50), (280, 540, 200, 30), (560, 610, 440, 50)],
+        # Two chained 90px-gap/90px-rise jumps (each individually
+        # verified fair, same margin as the first), then a forgiving
+        # drop back to the floor.
+        "platforms": [
+            (0, 610, 200, 50),
+            (290, 520, 180, 30),
+            (560, 430, 170, 30),
+            (830, 610, 170, 50),
+        ],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "High Ledge",
-        "hint": "One more gap, one more ledge -- chapter 1, cleared.",
+        "hint": "Bigger jump, bigger ledge -- chapter 1's real finish.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
-        "platforms": [(0, 610, 260, 50), (380, 610, 260, 50), (720, 520, 280, 30)],
-        "goal": (900, 440, 50, 80),
+        # 160px flat gap (close to max reach) into a 120px/95px rise to
+        # the final ledge -- the hardest combo in the chapter, and still
+        # verified clearable (~80px jump window on the flat gap).
+        "platforms": [(0, 610, 240, 50), (400, 610, 260, 50), (780, 515, 220, 30)],
+        "goal": (900, 435, 50, 80),
     },
     {
         "name": "First Steps",

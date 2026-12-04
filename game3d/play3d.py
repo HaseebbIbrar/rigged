@@ -46,6 +46,15 @@ def _pyg_color(c):
     return color.rgb32(c[0], c[1], c[2])
 
 
+# Cosmetic-only: the player model is drawn a bit smaller than its actual
+# pixel-space hitbox (self.rect, still PLAYER_W x PLAYER_H -- the proven
+# 2D physics/collision never changes), so the character reads as smaller
+# on screen without touching jump distances or fairness at all. Height
+# is handled separately in _sync so the (shrunk) feet still meet the
+# floor exactly, rather than floating.
+PLAYER_VISUAL_SCALE = 0.78
+
+
 class Player3D:
     def __init__(self, pos):
         self.rect = pygame.Rect(int(pos[0]), int(pos[1]), PLAYER_W, PLAYER_H)
@@ -55,8 +64,10 @@ class Player3D:
         self.coyote = 0.0
         self.facing = 1
 
+        self._visual_h = (PLAYER_H / SCALE) * PLAYER_VISUAL_SCALE
         self.body = Entity(model='cube', color=PLAYER_COLOR,
-                            scale=(PLAYER_W / SCALE, PLAYER_H / SCALE, DEPTH * 0.9))
+                            scale=(PLAYER_W / SCALE * PLAYER_VISUAL_SCALE, self._visual_h,
+                                   DEPTH * 0.9 * PLAYER_VISUAL_SCALE))
         self.head = Entity(parent=self.body, model='sphere', color=PLAYER_COLOR,
                             scale=(0.5, 0.42, 0.5), position=(0, 0.78, 0))
         self.eye = Entity(parent=self.head, model='sphere', color=color.white,
@@ -73,7 +84,11 @@ class Player3D:
 
     def _sync(self):
         cx = world_x(self.rect.centerx)
-        cy = world_y(self.rect.centery)
+        # Keep the (visually shrunk) feet flush with the ground: anchor
+        # from the real hitbox's bottom edge, not its center, so a
+        # smaller model never floats above or sinks into the floor.
+        bottom_y = world_y(self.rect.bottom)
+        cy = bottom_y + self._visual_h / 2
         self.body.position = (cx, cy, 0)
         self.eye.x = 0.32 * (1 if self.facing >= 0 else -1)
 

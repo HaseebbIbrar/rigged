@@ -45,11 +45,16 @@ CHAPTER_SIZE = 5
 # mechanic type in the render sweep): elevated, pulled back, looking
 # down slightly at the player. Free-look orbits around this and eases
 # back to it so gameplay always stays fair.
-BASE_DY = 7.4
-BASE_DZ = 16.0
+# Pulled back further than the first pass (both dy/dz up ~40%, plus a
+# wider FOV) so the player reads smaller on screen and more of each
+# level -- gaps, ledges, what's coming up -- is visible at once, rather
+# than feeling like a close-up on a single platform.
+BASE_DY = 10.4
+BASE_DZ = 22.0
 BASE_DIST = math.hypot(BASE_DY, BASE_DZ)
 BASE_PITCH = math.degrees(math.asin(BASE_DY / BASE_DIST))
 BASE_YAW = 0.0
+BASE_FOV = 68
 PITCH_MIN, PITCH_MAX = 6.0, 82.0
 ORBIT_SENSITIVITY = 160.0
 RETURN_SPEED = 5.0  # how fast the camera eases back to the tuned framing
@@ -82,7 +87,7 @@ def _apply_camera():
     focus = Vec3(state["cam_x"], 1.6, 0)
     camera.position = focus + offset
     camera.look_at(focus)
-    camera.fov = 60
+    camera.fov = BASE_FOV
 
 
 # ---------------- transient banner (hint at level start, "Level
