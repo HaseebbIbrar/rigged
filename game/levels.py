@@ -45,7 +45,7 @@ of the trick-platformer genre, implemented here from scratch.
 LEVELS = [
     {
         "name": "First Steps",
-        "hint": "Arrow keys / A-D to move, Space or Up to jump. Reach the green door.",
+        "hint": "Arrow keys / A-D to move, Space or Up to jump. Reach the door.",
         "start": (60, 560),
         "platforms": [(0, 610, 300, 50), (420, 560, 160, 20), (660, 610, 340, 50)],
         "goal": (900, 530, 50, 80),
@@ -195,7 +195,10 @@ LEVELS = [
         "start": (60, 560),
         "theme": ((150, 120, 200), (40, 30, 60)),
         "platforms": [(0, 610, 260, 50), (380, 610, 120, 30), (620, 610, 380, 50)],
-        "reverse_zone": (260, 480, 300, 180),
+        # Same layout as "Reverse Controls" (level 4) -- same fairness fix
+        # applies: a grounded buffer before the first jump, and the zone
+        # fully covers both gaps so control never flips mid-air over a pit.
+        "reverse_zone": (200, 480, 460, 180),
         "saws": [{"center": (820, 586), "radius": 20}],
         "goal": (900, 530, 50, 80),
     },
@@ -269,5 +272,21 @@ LEVELS = [
         "goal": (700, 530, 50, 80),
         "goal_alt": (900, 530, 50, 80),
         "goal_trigger_dist": 90,
+    },
+    {
+        "name": "Stepping Stones",
+        "hint": "No single leap crosses this pit. Small, steady hops -- rhythm over speed.",
+        "start": (60, 560),
+        "theme": ((90, 180, 175), (20, 55, 50)),
+        "platforms": [
+            (0, 610, 200, 50),
+            (270, 610, 50, 30),
+            (390, 610, 50, 30),
+            (510, 610, 50, 30),
+            (630, 610, 50, 30),
+            (750, 610, 50, 30),
+            (870, 610, 130, 50),
+        ],
+        "goal": (920, 530, 50, 80),
     },
 ]
