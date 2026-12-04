@@ -43,6 +43,54 @@ of the trick-platformer genre, implemented here from scratch.
 """
 
 LEVELS = [
+    # ---- Chapter 1: five short, hazard-free levels that only ever ask
+    # you to walk or jump -- gaps and ledges only, nothing lethal. This
+    # mirrors the easy, escalating-one-idea-at-a-time shape of a trick
+    # platformer's opening chapter (a generic genre convention), built
+    # here as wholly original geometry -- no layout traced from any
+    # reference image or other game. theme colors (dark olive-brown bg,
+    # lighter warm-tan floor) give the chapter a single consistent wash,
+    # the same way every chapter in this genre reads as one palette.
+    {
+        "name": "Open Ground",
+        "hint": "Arrow keys / A-D to move, Space or Up to jump. Reach the door.",
+        "start": (60, 560),
+        "theme": ((138, 103, 15), (237, 166, 94)),
+        "platforms": [(0, 610, 1000, 50)],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "First Gap",
+        "hint": "A short gap. One confident jump clears it.",
+        "start": (60, 560),
+        "theme": ((138, 103, 15), (237, 166, 94)),
+        "platforms": [(0, 610, 380, 50), (520, 610, 480, 50)],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Low Step",
+        "hint": "Drop into the notch, then jump back up the far side.",
+        "start": (60, 560),
+        "theme": ((138, 103, 15), (237, 166, 94)),
+        "platforms": [(0, 610, 260, 50), (260, 680, 300, 20), (560, 610, 440, 50)],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "Stair Up",
+        "hint": "Up a ledge, then back down the other side.",
+        "start": (60, 560),
+        "theme": ((138, 103, 15), (237, 166, 94)),
+        "platforms": [(0, 610, 220, 50), (280, 540, 200, 30), (560, 610, 440, 50)],
+        "goal": (900, 530, 50, 80),
+    },
+    {
+        "name": "High Ledge",
+        "hint": "One more gap, one more ledge -- chapter 1, cleared.",
+        "start": (60, 560),
+        "theme": ((138, 103, 15), (237, 166, 94)),
+        "platforms": [(0, 610, 260, 50), (380, 610, 260, 50), (720, 520, 280, 30)],
+        "goal": (900, 440, 50, 80),
+    },
     {
         "name": "First Steps",
         "hint": "Arrow keys / A-D to move, Space or Up to jump. Reach the door.",
