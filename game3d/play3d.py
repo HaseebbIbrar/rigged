@@ -164,14 +164,22 @@ class Level3D:
         for r in self.level["decoy_spikes"]:
             # Same flush-with-the-floor authoring as spike_triggers (see
             # note there) -- pull forward so the solid floor cube doesn't
-            # bury these.
+            # bury these. rect_to_box already returns pos[1] as the
+            # rect's true vertical CENTER, matching the rect's full
+            # world-space span -- a Cone (centered, apex at local +0.5,
+            # base at -0.5) dropped at that same y lines its apex up
+            # with the rect's top (the floor surface) and its base with
+            # the rect's bottom. An extra "- size[1] / 2" here used to
+            # shift the whole cone down by another half-height, burying
+            # it a full spike-height below the surface -- which is what
+            # made these look broken/half-submerged in 3D.
             pos, size = rect_to_box(r)
             n = max(2, r.width // 30)
             cone_z = -(DEPTH / 2 + 0.06)
             for i in range(int(n)):
                 sx = world_x(r.left + (i + 0.5) * (r.width / n))
                 Entity(parent=self.root, model=Cone(resolution=4), color=DECOY_SPIKE_COLOR,
-                       position=(sx, pos[1] - size[1] / 2, cone_z),
+                       position=(sx, pos[1], cone_z),
                        scale=(size[0] / n * 0.9, size[1], size[0] / n * 0.9))
 
         for s in self.level["saws"]:

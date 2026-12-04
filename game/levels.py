@@ -43,68 +43,102 @@ of the trick-platformer genre, implemented here from scratch.
 """
 
 LEVELS = [
-    # ---- Chapter 1: five short, hazard-free levels that only ever ask
-    # you to walk or jump -- gaps and ledges only, nothing lethal. This
-    # mirrors the easy, escalating-one-idea-at-a-time shape of a trick
-    # platformer's opening chapter (a generic genre convention), built
-    # here as wholly original geometry -- no layout traced from any
-    # reference image or other game. theme colors (dark olive-brown bg,
-    # lighter warm-tan floor) give the chapter a single consistent wash,
-    # the same way every chapter in this genre reads as one palette.
+    # ---- Chapter 1: five levels that are complex and uncertain from the
+    # very first one -- gaps/ledges PLUS real hidden hazards from level 1
+    # onward, mixed with harmless decoy spikes so you can never be sure,
+    # on sight, which spiky patch is real. A spike_trigger's "zone" is an
+    # invisible tripwire; stepping into it starts a telegraphed rise over
+    # `delay` seconds that only turns lethal once mostly risen -- so every
+    # hurdle is reactable (jump the instant you see/expect one), never a
+    # blind instant-kill, even though you can't predict exactly where one
+    # will be the first time through. This is wholly original geometry --
+    # no layout traced from any reference image or other game. theme
+    # colors (dark olive-brown bg, lighter warm-tan floor) give the
+    # chapter a single consistent wash, the same way every chapter in
+    # this genre reads as one palette.
     {
         "name": "Open Ground",
-        "hint": "Arrow keys / A-D to move, Space or Up to jump. Reach the door.",
+        "hint": "Move / jump with arrows, A-D or space. Not everything on this floor is safe.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         "platforms": [(0, 610, 1000, 50)],
+        # A harmless decoy patch first (look, don't touch -- it can't hurt
+        # you), then a real hidden spike well before the door. Long runway
+        # from trigger to spike (250px vs. a 0.4s delay) means it's fully
+        # risen -- not a frame-perfect ambush -- by the time you reach it;
+        # verified with a headless sim: walking straight through dies,
+        # jumping any time before the spike clears it.
+        "decoy_spikes": [(150, 588, 70, 22), (650, 590, 60, 20)],
+        "spike_triggers": [
+            {"zone": (250, 560, 40, 50), "spike": (500, 576, 34, 34), "delay": 0.4},
+        ],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "First Gap",
-        "hint": "A real gap now -- time the jump, don't just walk into it.",
+        "hint": "A real gap now -- and the far side isn't done with you either.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         # 175px gap (a plain jump's max reach is ~198px) -- jump window
         # verified ~60px / 0.19s wide with a headless sim, so it takes a
         # real jump but isn't frame-perfect.
         "platforms": [(0, 610, 380, 50), (555, 610, 445, 50)],
+        "decoy_spikes": [(200, 588, 70, 22)],
+        # Shorter runway this time (80px/0.4s) -- the spike is still
+        # rising as you arrive, so it reads as a surprise, not a static
+        # obstacle. Verified: dies if you walk straight in; any jump
+        # launched before you'd reach it clears cleanly.
+        "spike_triggers": [
+            {"zone": (620, 560, 30, 50), "spike": (700, 576, 34, 34), "delay": 0.4},
+        ],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "Low Step",
-        "hint": "Down into the notch, across, then back up -- two jumps, not one.",
+        "hint": "Down into the notch, across, then up -- then one more surprise.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         # Now a real gap on both sides of the lower notch (90px each),
         # not a flush step -- verified clearable with a headless sim.
         "platforms": [(0, 610, 220, 50), (310, 680, 170, 20), (570, 610, 430, 50)],
+        "decoy_spikes": [(345, 662, 110, 18)],
+        "spike_triggers": [
+            {"zone": (650, 560, 30, 50), "spike": (730, 576, 34, 34), "delay": 0.4},
+        ],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "Stair Up",
-        "hint": "Two ledges up, then an easy drop back down.",
+        "hint": "Two ledges up, then an easy drop back down -- don't relax yet.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         # Two chained 90px-gap/90px-rise jumps (each individually
         # verified fair, same margin as the first), then a forgiving
-        # drop back to the floor.
+        # drop back to the floor. No real hazard added here -- the
+        # chained jumps are already this chapter's hardest timing test,
+        # so this one stays a (decoy-dressed) breather by design.
         "platforms": [
             (0, 610, 200, 50),
             (290, 520, 180, 30),
             (560, 430, 170, 30),
             (830, 610, 170, 50),
         ],
+        "decoy_spikes": [(865, 588, 60, 22)],
         "goal": (900, 530, 50, 80),
     },
     {
         "name": "High Ledge",
-        "hint": "Bigger jump, bigger ledge -- chapter 1's real finish.",
+        "hint": "Bigger jump, bigger ledge -- and the chapter saves one more trick for last.",
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         # 160px flat gap (close to max reach) into a 120px/95px rise to
         # the final ledge -- the hardest combo in the chapter, and still
         # verified clearable (~80px jump window on the flat gap).
         "platforms": [(0, 610, 240, 50), (400, 610, 260, 50), (780, 515, 220, 30)],
+        "decoy_spikes": [(60, 588, 60, 22)],
+        "spike_triggers": [
+            {"zone": (430, 560, 30, 50), "spike": (510, 576, 34, 34), "delay": 0.4},
+        ],
         "goal": (900, 435, 50, 80),
     },
     {
