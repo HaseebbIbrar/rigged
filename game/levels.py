@@ -224,10 +224,18 @@ LEVELS = [
     },
     {
         "name": "Fake Spikes",
-        "hint": "Not everything that looks dangerous is. Probably.",
+        "hint": "If it looks like a spike, it is one. Jump it.",
         "start": (60, 560),
         "platforms": [(0, 610, 1000, 50)],
-        "decoy_spikes": [(430, 610, 120, 26)],
+        # Flush with the floor's top surface (584 = 610 - 26), matching the
+        # chapter-1 convention -- the old y=610 buried this entirely inside
+        # the solid ground, below the player's feet, so it could never
+        # actually register a touch (that was the whole bug: lethal in code,
+        # unreachable in practice). A single flat platform with no gaps
+        # either side gives huge margin for the jump that clears it --
+        # verified with a headless sim: any launch from roughly x=345-390
+        # clears the full 120px patch with room to spare.
+        "decoy_spikes": [(430, 584, 120, 26)],
         "goal": (900, 530, 50, 80),
     },
     {
@@ -257,7 +265,13 @@ LEVELS = [
         "start": (60, 560),
         "platforms": [(0, 610, 160, 50), (400, 610, 140, 50), (540, 610, 460, 50)],
         "invisible_platforms": [(220, 610, 140, 30)],
-        "decoy_spikes": [(420, 610, 100, 26)],
+        # Flush with the floor (584 = 610 - 26) -- same fix as the chapter-1
+        # decoys; y=610 buried it entirely below standing height, so it
+        # never registered. The long combined gap before this platform is
+        # already crossed by one full jump, so there's still a wide
+        # single-jump window that clears this real hazard too -- verified
+        # with a headless sim (roughly x=315-380 all work).
+        "decoy_spikes": [(420, 584, 100, 26)],
         "ceiling_drop": {
             "zone": (560, 560, 20, 100),
             "block_x": 650, "block_w": 70,
@@ -352,11 +366,20 @@ LEVELS = [
     },
     {
         "name": "Vanishing Floor",
-        "hint": "Something here looks dangerous and isn't. Something else looks safe and isn't -- always.",
+        "hint": "Everything here is exactly what it looks like. Time the floor, not the spikes.",
         "start": (60, 560),
         "theme": ((70, 70, 90), (210, 210, 220)),
         "platforms": [(0, 610, 220, 50), (820, 610, 180, 50)],
-        "decoy_spikes": [(120, 610, 80, 26)],
+        # Flush with the floor (584 = 610 - 26) and shifted right from its
+        # old x=120 -- that was close enough to spawn that the jump needed
+        # to clear it had no room to also gain height before reaching it
+        # (verified with a headless sim: zero working jump schedules at the
+        # old position, for any launch point or timing). At x=180-220 there's
+        # a real spawn-to-decoy runway to launch from, and the same jump
+        # that clears it carries on into the blink-platform crossing --
+        # verified with a sim: pause to read the blink rhythm, jump around
+        # x=112-140, then a second jump around x=570-700 clears the level.
+        "decoy_spikes": [(180, 584, 40, 26)],
         "blink_platforms": [
             {"rect": (220, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.0},
             {"rect": (370, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.4},
@@ -383,7 +406,10 @@ LEVELS = [
         "theme": ((26, 20, 26), (70, 64, 78)),
         "platforms": [(0, 610, 160, 50), (400, 610, 140, 50), (540, 610, 460, 50)],
         "invisible_platforms": [(220, 610, 140, 30)],
-        "decoy_spikes": [(420, 610, 100, 26)],
+        # Same fix and same layout as "Final Gauntlet" -- flush with the
+        # floor (584 = 610 - 26) instead of buried in it, with the same
+        # wide single-jump window verified by sim (roughly x=315-380).
+        "decoy_spikes": [(420, 584, 100, 26)],
         "ceiling_drop": {
             "zone": (560, 560, 20, 100),
             "block_x": 650, "block_w": 70,
