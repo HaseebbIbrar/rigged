@@ -543,15 +543,24 @@ LEVELS = [
     # 9/20 -- a grounded buffer before the first jump, the zone fully
     # covering the crossing so control can't flip mid-air) now laid
     # over a shuttle-platform crossing instead of a static gap.
+    #
+    # Eased after real-machine playtesting found the original cut (base
+    # x=420, range=70, speed=70, shuttle width=110, far platform at
+    # x=780) only fair in a ~0.14s window for the first jump -- fine
+    # for a scripted autopilot, too tight to actually read live while
+    # also fighting reversed controls. Widened the shuttle, shrank its
+    # sweep and slowed it down, and pulled the far platform in a little;
+    # same crossing, same reversed-controls-over-a-moving-target idea,
+    # much more reaction time either side of the jump.
     {
         "name": "Reversed Crossing",
         "hint": "Reversed again -- and the ground out there doesn't sit still either.",
         "start": (60, 560),
         "theme": ((90, 60, 110), (225, 205, 235)),
-        "platforms": [(0, 610, 260, 50), (780, 610, 220, 50)],
+        "platforms": [(0, 610, 260, 50), (760, 610, 240, 50)],
         "reverse_zone": (200, 480, 500, 180),
         "shuttle_platforms": [
-            {"rect": (420, 610, 110, 30), "axis": "x", "range": 70, "speed": 70, "phase": 0.0},
+            {"rect": (400, 610, 140, 30), "axis": "x", "range": 45, "speed": 45, "phase": 0.0},
         ],
         "goal": (900, 530, 50, 80),
     },
