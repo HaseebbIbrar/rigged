@@ -10,7 +10,9 @@ single screen (0-1000 x 0-700) and leans on a small, reusable set of
                         over `delay` seconds, lethal only once mostly risen
   reverse_zone        - a single tinted rect that negates left/right input
   invisible_platforms - solid rects drawn with a very low-alpha hint only
-  decoy_spikes        - spike *visuals* with no collision/death check at all
+  decoy_spikes        - a solid hurdle you must jump, same as a real spike,
+                        but harmless to touch -- no death check at all, so
+                        you can't tell which spiky patch is which by sight
   ceiling_drop         - a trigger column that arms a descending block over
                           a corridor; lethal only once mostly dropped, then
                           it retracts and re-arms, so no level can soft-lock
@@ -83,7 +85,11 @@ LEVELS = [
         # verified ~60px / 0.19s wide with a headless sim, so it takes a
         # real jump but isn't frame-perfect.
         "platforms": [(0, 610, 380, 50), (555, 610, 445, 50)],
-        "decoy_spikes": [(200, 588, 70, 22)],
+        # No decoy here -- these early platforms are narrower than a full
+        # jump's ~198px reach, and decoys are now solid (see below), so a
+        # hop over one this close to the gap could overshoot straight
+        # into it. Decoys only go where a full jump's landing has room
+        # to spare.
         # Shorter runway this time (80px/0.4s) -- the spike is still
         # rising as you arrive, so it reads as a surprise, not a static
         # obstacle. Verified: dies if you walk straight in; any jump
@@ -101,7 +107,8 @@ LEVELS = [
         # Now a real gap on both sides of the lower notch (90px each),
         # not a flush step -- verified clearable with a headless sim.
         "platforms": [(0, 610, 220, 50), (310, 680, 170, 20), (570, 610, 430, 50)],
-        "decoy_spikes": [(345, 662, 110, 18)],
+        # No decoy on the narrow notch platform -- same reach-vs-room
+        # reasoning as First Gap, and this one sits between two gaps.
         "spike_triggers": [
             {"zone": (650, 560, 30, 50), "spike": (730, 576, 34, 34), "delay": 0.4},
         ],
@@ -114,16 +121,18 @@ LEVELS = [
         "theme": ((138, 103, 15), (237, 166, 94)),
         # Two chained 90px-gap/90px-rise jumps (each individually
         # verified fair, same margin as the first), then a forgiving
-        # drop back to the floor. No real hazard added here -- the
+        # drop back to the floor. No real hazard (or decoy) added here --
+        # every platform in this level is narrower than a full jump's
+        # reach, so there's no safe spot for a solid decoy hurdle that
+        # wouldn't risk overshooting a gap or the level's own edge. The
         # chained jumps are already this chapter's hardest timing test,
-        # so this one stays a (decoy-dressed) breather by design.
+        # so this one stays a breather by design.
         "platforms": [
             (0, 610, 200, 50),
             (290, 520, 180, 30),
             (560, 430, 170, 30),
             (830, 610, 170, 50),
         ],
-        "decoy_spikes": [(865, 588, 60, 22)],
         "goal": (900, 530, 50, 80),
     },
     {
@@ -133,9 +142,12 @@ LEVELS = [
         "theme": ((138, 103, 15), (237, 166, 94)),
         # 160px flat gap (close to max reach) into a 120px/95px rise to
         # the final ledge -- the hardest combo in the chapter, and still
-        # verified clearable (~80px jump window on the flat gap).
+        # verified clearable (~80px jump window on the flat gap). No
+        # decoy on the first platform -- it's only 240px wide and the
+        # gap right after it is close to max jump reach, so there's no
+        # room to absorb a forced jump-arc without risking an overshoot
+        # into that gap.
         "platforms": [(0, 610, 240, 50), (400, 610, 260, 50), (780, 515, 220, 30)],
-        "decoy_spikes": [(60, 588, 60, 22)],
         "spike_triggers": [
             {"zone": (430, 560, 30, 50), "spike": (510, 576, 34, 34), "delay": 0.4},
         ],

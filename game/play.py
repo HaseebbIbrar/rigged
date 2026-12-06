@@ -210,7 +210,13 @@ def _blink_warn(entry, elapsed):
 
 
 def _solids(level, elapsed=0.0):
-    solids = list(level["static"]) + list(level["invisible"]) + list(level["illusory"])
+    # decoy_spikes are solid -- a real hurdle you must jump, same as a
+    # lethal spike, but harmless to touch (no death check anywhere for
+    # them). That's what makes them a genuine decoy: you can't tell by
+    # looking whether a spiky patch ahead is "jump or die" or just
+    # "jump or stop", so you treat every one the same way.
+    solids = (list(level["static"]) + list(level["invisible"]) + list(level["illusory"])
+              + list(level["decoy_spikes"]))
     for c in level["collapsing"]:
         if c["state"] != "gone":
             solids.append(c["rect"])
