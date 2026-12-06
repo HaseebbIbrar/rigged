@@ -290,6 +290,10 @@ class Level3D:
                 if c["timer"] >= COLLAPSE_DELAY:
                     c["state"] = "gone"
 
+        for r in level["decoy_spikes"]:
+            if player.rect.colliderect(r):
+                self.died_this_frame = True
+
         for t in level["spike_triggers"]:
             if t["state"] == "idle" and t["zone"].colliderect(player.rect):
                 t["state"] = "rising"

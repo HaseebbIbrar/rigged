@@ -10,9 +10,10 @@ single screen (0-1000 x 0-700) and leans on a small, reusable set of
                         over `delay` seconds, lethal only once mostly risen
   reverse_zone        - a single tinted rect that negates left/right input
   invisible_platforms - solid rects drawn with a very low-alpha hint only
-  decoy_spikes        - a solid hurdle you must jump, same as a real spike,
-                        but harmless to touch -- no death check at all, so
-                        you can't tell which spiky patch is which by sight
+  decoy_spikes        - a static, always-visible spike patch, lethal on
+                        touch from the moment the level starts (no zone,
+                        no telegraph -- unlike spike_triggers it doesn't
+                        need one, since you can already see it)
   ceiling_drop         - a trigger column that arms a descending block over
                           a corridor; lethal only once mostly dropped, then
                           it retracts and re-arms, so no level can soft-lock
@@ -46,14 +47,15 @@ of the trick-platformer genre, implemented here from scratch.
 
 LEVELS = [
     # ---- Chapter 1: five levels that are complex and uncertain from the
-    # very first one -- gaps/ledges PLUS real hidden hazards from level 1
-    # onward, mixed with harmless decoy spikes so you can never be sure,
-    # on sight, which spiky patch is real. A spike_trigger's "zone" is an
-    # invisible tripwire; stepping into it starts a telegraphed rise over
-    # `delay` seconds that only turns lethal once mostly risen -- so every
-    # hurdle is reactable (jump the instant you see/expect one), never a
-    # blind instant-kill, even though you can't predict exactly where one
-    # will be the first time through. This is wholly original geometry --
+    # very first one -- gaps/ledges PLUS real hazards from level 1 onward,
+    # of two kinds: decoy_spikes are visible, static, and lethal from the
+    # instant the level loads (what you see is exactly what it is -- jump
+    # it or die), while spike_triggers are invisible until stepped near,
+    # then telegraph a rise over `delay` seconds and only turn lethal once
+    # mostly risen -- so that one is reactable (jump the instant you see
+    # it start), never a blind instant-kill, even though you can't predict
+    # exactly where one will be the first time through. This is wholly
+    # original geometry --
     # no layout traced from any reference image or other game. theme
     # colors (dark olive-brown bg, lighter warm-tan floor) give the
     # chapter a single consistent wash, the same way every chapter in
@@ -64,12 +66,14 @@ LEVELS = [
         "start": (60, 560),
         "theme": ((138, 103, 15), (237, 166, 94)),
         "platforms": [(0, 610, 1000, 50)],
-        # A harmless decoy patch first (look, don't touch -- it can't hurt
-        # you), then a real hidden spike well before the door. Long runway
-        # from trigger to spike (250px vs. a 0.4s delay) means it's fully
-        # risen -- not a frame-perfect ambush -- by the time you reach it;
-        # verified with a headless sim: walking straight through dies,
-        # jumping any time before the spike clears it.
+        # A visible static spike patch first -- plainly in view, still
+        # lethal, so the lesson is immediate: every spiky shape here means
+        # business. Then a second one, and a hidden spike_trigger well
+        # before the door. Long runway from trigger to spike (250px vs. a
+        # 0.4s delay) means it's fully risen -- not a frame-perfect ambush
+        # -- by the time you reach it; verified with a headless sim:
+        # walking straight through any of the three dies, jumping each in
+        # turn clears all of them.
         "decoy_spikes": [(150, 588, 70, 22), (650, 590, 60, 20)],
         "spike_triggers": [
             {"zone": (250, 560, 40, 50), "spike": (500, 576, 34, 34), "delay": 0.4},
@@ -85,11 +89,9 @@ LEVELS = [
         # verified ~60px / 0.19s wide with a headless sim, so it takes a
         # real jump but isn't frame-perfect.
         "platforms": [(0, 610, 380, 50), (555, 610, 445, 50)],
-        # No decoy here -- these early platforms are narrower than a full
-        # jump's ~198px reach, and decoys are now solid (see below), so a
-        # hop over one this close to the gap could overshoot straight
-        # into it. Decoys only go where a full jump's landing has room
-        # to spare.
+        # A visible static spike patch before the gap -- jump it, then
+        # the real gap, then the far side still isn't done with you.
+        "decoy_spikes": [(200, 588, 70, 22)],
         # Shorter runway this time (80px/0.4s) -- the spike is still
         # rising as you arrive, so it reads as a surprise, not a static
         # obstacle. Verified: dies if you walk straight in; any jump
@@ -107,8 +109,12 @@ LEVELS = [
         # Now a real gap on both sides of the lower notch (90px each),
         # not a flush step -- verified clearable with a headless sim.
         "platforms": [(0, 610, 220, 50), (310, 680, 170, 20), (570, 610, 430, 50)],
-        # No decoy on the narrow notch platform -- same reach-vs-room
-        # reasoning as First Gap, and this one sits between two gaps.
+        # A static spike patch on the near side of the notch platform,
+        # between the two real gaps -- sized and placed to leave a
+        # comfortable landing margin on the far side after the first
+        # gap jump (unlike a solid hurdle, a lethal one needs real room
+        # either side of wherever a jump naturally lands).
+        "decoy_spikes": [(310, 662, 70, 18)],
         "spike_triggers": [
             {"zone": (650, 560, 30, 50), "spike": (730, 576, 34, 34), "delay": 0.4},
         ],
@@ -121,12 +127,13 @@ LEVELS = [
         "theme": ((138, 103, 15), (237, 166, 94)),
         # Two chained 90px-gap/90px-rise jumps (each individually
         # verified fair, same margin as the first), then a forgiving
-        # drop back to the floor. No real hazard (or decoy) added here --
-        # every platform in this level is narrower than a full jump's
-        # reach, so there's no safe spot for a solid decoy hurdle that
-        # wouldn't risk overshooting a gap or the level's own edge. The
-        # chained jumps are already this chapter's hardest timing test,
-        # so this one stays a breather by design.
+        # drop back to the floor. No decoy on the final platform -- the
+        # fixed jump has no short-hop, so the drop from platform 3
+        # always lands right in the middle of this 170px platform
+        # (verified via sim), leaving no room either side of a static
+        # hazard that a jump wouldn't just carry past safely anyway.
+        # The chained jumps are already this chapter's hardest timing
+        # test, so this one stays a breather by design.
         "platforms": [
             (0, 610, 200, 50),
             (290, 520, 180, 30),
@@ -143,10 +150,14 @@ LEVELS = [
         # 160px flat gap (close to max reach) into a 120px/95px rise to
         # the final ledge -- the hardest combo in the chapter, and still
         # verified clearable (~80px jump window on the flat gap). No
-        # decoy on the first platform -- it's only 240px wide and the
-        # gap right after it is close to max jump reach, so there's no
-        # room to absorb a forced jump-arc without risking an overshoot
-        # into that gap.
+        # decoy on the first platform -- it's only 240px wide, and
+        # clearing the gap already takes a jump launched close to its
+        # edge; any jump leaves this platform entirely (no short-hop),
+        # so a static hazard anywhere on it either gets walked into with
+        # no time to react or forces an early jump that can't also carry
+        # across the gap afterward (verified via sim). The chapter
+        # already asks for its hardest jump here; this platform stays a
+        # clean runway into it.
         "platforms": [(0, 610, 240, 50), (400, 610, 260, 50), (780, 515, 220, 30)],
         "spike_triggers": [
             {"zone": (430, 560, 30, 50), "spike": (510, 576, 34, 34), "delay": 0.4},

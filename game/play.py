@@ -210,13 +210,12 @@ def _blink_warn(entry, elapsed):
 
 
 def _solids(level, elapsed=0.0):
-    # decoy_spikes are solid -- a real hurdle you must jump, same as a
-    # lethal spike, but harmless to touch (no death check anywhere for
-    # them). That's what makes them a genuine decoy: you can't tell by
-    # looking whether a spiky patch ahead is "jump or die" or just
-    # "jump or stop", so you treat every one the same way.
-    solids = (list(level["static"]) + list(level["invisible"]) + list(level["illusory"])
-              + list(level["decoy_spikes"]))
+    # decoy_spikes are NOT solid -- like every other hazard here (saws,
+    # risen spike_triggers), touching one kills instead of blocking, so
+    # there's nothing to collide-resolve against. They're visually
+    # identical to a fully-risen spike_trigger and always lethal from the
+    # moment the level starts (no telegraph needed -- you can see them).
+    solids = list(level["static"]) + list(level["invisible"]) + list(level["illusory"])
     for c in level["collapsing"]:
         if c["state"] != "gone":
             solids.append(c["rect"])
@@ -478,6 +477,9 @@ def play_level(screen, clock, level_data, level_number, total_levels):
                         c["state"] = "gone"
 
             died_this_frame = False
+            for r in level["decoy_spikes"]:
+                if player.rect.colliderect(r):
+                    died_this_frame = True
             for t in level["spike_triggers"]:
                 if t["state"] == "idle" and t["zone"].colliderect(player.rect):
                     t["state"] = "rising"
