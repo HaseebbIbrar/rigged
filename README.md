@@ -54,12 +54,12 @@ full clear are saved to `stats.json`.
 ## 3D Mode
 
 Per the instructor's recommendation, Rigged also ships as a full 3D
-engine rewrite (not a cosmetic reskin): the same 20 levels, the same
+engine rewrite (not a cosmetic reskin): the same 40 levels, the same
 physics, the same proven-fair hazard timing -- now rendered and played
 in 3D with [Ursina](https://www.ursinaengine.org/) (built on Panda3D).
 
 **Nothing about gameplay changed to get here.** `game3d/play3d.py`
-imports `move_and_collide`, `GRAVITY`, every hazard helper, and all 20
+imports `move_and_collide`, `GRAVITY`, every hazard helper, and all 40
 level definitions directly from the original `core/` and `game/`
 modules -- the exact pixel-space math already verified fair by the
 headless simulation. The only new code is a presentation layer:
@@ -93,32 +93,67 @@ Project files:
                                and the integration (input, collision,
                                death/reset, goal) behaves correctly
 
-## The 20 levels
+## The 40 levels
 
 | # | Level | The trick |
 |---|---|---|
-| 1 | First Steps | None -- learn the controls |
-| 2 | Crumbling Floor | Platforms give way a beat after you land |
-| 3 | Hidden Spikes | A safe-looking floor conceals a telegraphed rising hazard |
-| 4 | Reverse Controls | A marked zone silently swaps left/right |
-| 5 | The Fake Door | The visible goal is a decoy; the real one is revealed on approach |
-| 6 | Invisible Platform | A "gap" that's too far to jump has a near-invisible bridge |
-| 7 | Fake Spikes | Spikes that look lethal and aren't -- not every hazard is real either |
-| 8 | Ceiling Drop | A corridor seals from above on a timer; sprint through, it always re-opens |
-| 9 | Illusory Gap | A pit that isn't a pit at all -- the "missing" floor is solid |
-| 10 | Final Gauntlet | Everything above, back to back, in one finale |
-| 11 | Saw Line | Static spinning blades, lethal on touch -- jump them |
-| 12 | Patrol | A blade sweeps back and forth on a fixed rhythm -- learn it, then run |
-| 13 | Blackout | Floors blink on and off on a timer -- cross them, don't trust them |
-| 14 | Crumbling Blades | The classic crumbling floor, now with a blade waiting on the far side |
-| 15 | Reversed Blade | A reverse-controls zone with a blade past the exit -- don't let go too soon |
-| 16 | Low Ceiling Sprint | Blades bracket a low corridor and a timed ceiling drop waits at the end |
-| 17 | Double Patrol | Two patrolling blades on independent, offset rhythms |
-| 18 | Vanishing Floor | Decoy spikes and blinking floors together -- nothing here is what it looks like |
-| 19 | Mirror Door | A reverse zone, a blade, and a relocating real door, all at once |
-| 20 | The Reckoning | Every trick in the game, back to back, with no second warning |
+| 1 | Open Ground | Decoy spikes you can walk through, and a floor that hides a timed trap |
+| 2 | First Gap | A real jump across a gap, with a hidden spike waiting on landing |
+| 3 | Low Step | Step down into a notch and back up, past a timed hidden spike |
+| 4 | Stair Up | None yet -- just height changes, to build a feel for the jump arc |
+| 5 | High Ledge | The chapter's biggest jump yet, with one timed hidden spike waiting |
+| 6 | First Steps | None -- learn the controls |
+| 7 | Crumbling Floor | Platforms give way a beat after you land |
+| 8 | Hidden Spikes | A safe-looking floor conceals a telegraphed rising hazard |
+| 9 | Reverse Controls | A marked zone silently swaps left/right |
+| 10 | The Fake Door | The visible goal is a decoy; the real one is revealed on approach |
+| 11 | Invisible Platform | A "gap" that's too far to jump has a near-invisible bridge |
+| 12 | Fake Spikes | Spikes that look lethal and aren't -- not every hazard is real either |
+| 13 | Ceiling Drop | A corridor seals from above on a timer; sprint through, it always re-opens |
+| 14 | Illusory Gap | A pit that isn't a pit at all -- the "missing" floor is solid |
+| 15 | Final Gauntlet | Everything above, back to back, in one finale |
+| 16 | Saw Line | Static spinning blades, lethal on touch -- jump them |
+| 17 | Patrol | A blade sweeps back and forth on a fixed rhythm -- learn it, then run |
+| 18 | Blackout | Floors blink on and off on a timer -- cross them, don't trust them |
+| 19 | Crumbling Blades | The classic crumbling floor, now with a blade waiting on the far side |
+| 20 | Reversed Blade | A reverse-controls zone with a blade past the exit -- don't let go too soon |
+| 21 | Low Ceiling Sprint | Blades bracket a low corridor and a timed ceiling drop waits at the end |
+| 22 | Double Patrol | Two patrolling blades on independent, offset rhythms |
+| 23 | Vanishing Floor | Decoy spikes and blinking floors together -- nothing here is what it looks like |
+| 24 | Mirror Door | A reverse zone, a blade, and a relocating real door, all at once |
+| 25 | The Reckoning | Every trick from chapters 1-2, back to back, with no second warning |
+| 26 | Stepping Stones | No single leap crosses this pit -- small, steady hops carry you across |
+| 27 | Moving Ground | Intro to shuttle platforms: land on it, then jump off again |
+| 28 | Headwind | A steady headwind bends a jump's arc -- commit and hold through it |
+| 29 | Double Trouble | Two independently-timed saw patrols, then a blinking floor |
+| 30 | Shuttle Over Spikes | The same moving platform, now over a lethal spike floor instead of a pit |
+| 31 | Tailwind Patrol | A gap no still-air jump clears -- a tailwind carries you, a patrol guards the middle |
+| 32 | Reversed Crossing | Reverse-controls over a moving platform instead of a static gap |
+| 33 | Blink and Blade | Harder remix of Double Trouble -- same proven timings, chained with the rest of the chapter |
+| 34 | The Long Crossing | Both new mechanics together: a mild headwind the whole way, a shuttle doing the real work |
+| 35 | Ceiling Shuttle | The one shuttle orientation that genuinely carries you -- step on, stand still, ride it up |
+| 36 | Mirror Wind | A reverse zone and a wind zone stacked over a fake door |
+| 37 | Vanishing Shuttle | A blinking floor, a moving platform, and decoy spikes -- read all three |
+| 38 | Saw Current | Wind, a saw patrol, and a ceiling drop, laid out one at a time |
+| 39 | The Long Gauntlet | Every chapter-3 trick, back to back, one level before the capstone |
+| 40 | The Last Door | The whole game, once more, for real this time |
 
-**New mechanics (levels 11-20):** circular saw hazards (static and
+**New mechanics (levels 27-40, "chapter 3"):** shuttle platforms --
+solid, walkable platforms that ride back and forth (or up and down) on
+the same deterministic triangle-wave timer as the saw patrols -- and
+wind zones, which push the player sideways but only while airborne, so
+they bend a jump's arc without ever affecting normal ground walking.
+A horizontal shuttle is *not* a conveyor (standing still on one does
+not carry you -- every level built around one is a "land, then jump
+off again" crossing); a vertical shuttle genuinely does carry you, an
+incidental consequence of how gravity and collision resolve each
+frame, so it's ridden by standing still while it lifts you. Like
+everything else in this project, both are original implementations of
+generic trick-platformer conventions, verified fair the same way as
+every earlier level: a headless physics simulation that imports and
+runs the real `game.play` module directly, not a reimplementation.
+
+**New mechanics (levels 16-25):** circular saw hazards (static and
 patrolling, on a deterministic triangle-wave sweep) and blink
 platforms (on/off floors with a brief colour-shift warning before they
 vanish), plus per-level colour theming. Like everything else in this
@@ -141,7 +176,7 @@ Rigged/
     stats.py                     tiny JSON-backed best-per-level / best-full-clear table
     hud.py                        header/footer/back button, results overlay panel
   game/
-    levels.py              all 20 level definitions, as plain data
+    levels.py              all 40 level definitions, as plain data
     play.py                  the live gameplay loop: physics, every trick mechanic, rendering
 ```
 
