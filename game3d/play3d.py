@@ -8,6 +8,18 @@ reused directly from game.play / core.platformer. This module only
 adds: building a 3D Entity for every primitive, keeping those entities
 in sync with the underlying pixel-space state every frame, and reading
 3D-appropriate input.
+
+Chapter-3 (levels 27-40) adds two new primitives, shuttle_platforms and
+wind_zones (see game/play.py's module docstring for exactly what each
+one does). shuttle_platforms are solid, so they're carried entirely by
+the shared _solids()/move_and_collide() path already used for every
+other platform -- this module only needs to build one box Entity per
+shuttle and re-position it from _shuttle_rect() each frame. wind_zones
+have no physical body (nothing to collide with), so this module
+duplicates the same "push the player's vx while airborne" line that
+game/play.py's play_level() runs, exactly like every other inline
+movement rule here (reverse_zone, jump queuing, gravity) that isn't
+wired through a shared function.
 """
 import math
 import pygame
@@ -18,7 +30,7 @@ from ursina.models.procedural.cone import Cone
 from core.platformer import move_and_collide, GRAVITY, MAX_FALL
 from game.play import (
     _make_level, _solids, _patrol_rect, _blink_on, _blink_warn,
-    _ceiling_rect, _current_goal, _triangle_offset,
+    _ceiling_rect, _current_goal, _triangle_offset, _shuttle_rect,
     MOVE_SPEED, JUMP_VEL, COYOTE_TIME, PLAYER_W, PLAYER_H,
     COLLAPSE_DELAY, SPIKE_RISE_DELAY, CEILING_TOP_Y,
 )
@@ -38,6 +50,7 @@ CEILING_COLOR = color.rgb32(70, 75, 95)
 SAW_BODY_COLOR = color.rgb32(40, 40, 46)
 SAW_RIM_COLOR = color.rgb32(205, 55, 50)
 BLINK_WARN_COLOR = color.rgb32(205, 70, 60)
+WIND_TINT = color.rgba32(120, 200, 230, 130)
 
 
 def _pyg_color(c):
@@ -118,7 +131,8 @@ class Level3D:
         self.cleared = False
         self.root = Entity()
         self._entities = {"collapsing": [], "blink": [], "saws": [], "patrols": [],
-                           "spikes": [], "ceiling": None, "goal": None, "reverse": None}
+                           "spikes": [], "ceiling": None, "goal": None, "reverse": None,
+                           "shuttle": [], "wind": []}
         self._build_scene()
 
     # ---------------- scene construction ----------------
@@ -201,6 +215,19 @@ class Level3D:
             ent = _box_entity(b["rect"], 0.0, DEPTH, floor, parent=self.root)
             self._entities["blink"].append((b, ent))
 
+        shuttle_color = lerp(floor, color.white, 0.35)
+        for sh in self.level["shuttle"]:
+            ent = _box_entity(sh["rect"], 0.0, DEPTH, shuttle_color, parent=self.root)
+            self._entities["shuttle"].append((sh, ent))
+
+        for wz in self.level["wind_zones"]:
+            pos, size = rect_to_box(wz["rect"], z=0.4, depth=0.05)
+            ent = Entity(parent=self.root, model='cube', color=WIND_TINT, position=pos, scale=size)
+            arrow = ">>>" if wz["force"] > 0 else "<<<"
+            Text(parent=ent, text=f"WIND {arrow}", scale=30, origin=(0, 0),
+                 position=(0, 0, -0.6), color=color.white, billboard=True)
+            self._entities["wind"].append(ent)
+
         if self.level["reverse_zone"]:
             rz = self.level["reverse_zone"]
             pos, size = rect_to_box(rz, z=0.4, depth=0.05)
@@ -261,6 +288,10 @@ class Level3D:
         if move_dir != 0:
             player.facing = move_dir
         player.vx = move_dir * MOVE_SPEED
+        if not player.grounded:
+            for wz in level["wind_zones"]:
+                if wz["rect"].collidepoint(player.rect.center):
+                    player.vx += wz["force"]
 
         jump_queued = held_keys['space'] or held_keys['w'] or held_keys['up arrow']
         if jump_queued and (player.grounded or player.coyote > 0) and getattr(self, '_jump_edge', True):
@@ -373,6 +404,8 @@ class Level3D:
             self._entities["blink"][i] = (self.level["blink"][i], ent)
         for i, (_, ent) in enumerate(self._entities["spikes"]):
             self._entities["spikes"][i] = (self.level["spike_triggers"][i], ent)
+        for i, (_, ent) in enumerate(self._entities["shuttle"]):
+            self._entities["shuttle"][i] = (self.level["shuttle"][i], ent)
         if self._entities["ceiling"]:
             ent, top_y, full_h = self._entities["ceiling"]
             self.level["ceiling"] = {"state": "idle", "timer": 0.0}
@@ -408,6 +441,11 @@ class Level3D:
             rect, cen = _patrol_rect(sp, elapsed)
             body.position = (world_x(cen[0]), world_y(cen[1]), 0)
             body.rotation_y = spin
+
+        for sh, ent in self._entities["shuttle"]:
+            rect = _shuttle_rect(sh, elapsed)
+            pos, _size = rect_to_box(rect, z=0.0, depth=DEPTH)
+            ent.position = pos
 
         for t, ent in self._entities["spikes"]:
             if t["state"] in ("rising", "risen"):

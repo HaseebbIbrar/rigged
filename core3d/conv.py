@@ -17,7 +17,7 @@ from core.hud import WIDTH, HEIGHT
 SCALE = 40.0
 
 # World-space depth (Z) every gameplay object occupies. Z is purely
-# cosmetic -- the player never moves in Z, so none of the 20 levels'
+# cosmetic -- the player never moves in Z, so none of the 40 levels'
 # X/Y layouts need to change to go 3D.
 DEPTH = 1.6
 

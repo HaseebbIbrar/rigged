@@ -34,6 +34,37 @@ goal_alt, plus three added for the level-11-to-20 expansion:
                      of an on/off timer, with a brief color warning
                      just before it turns off
 
+Two more, added for the chapter-3 (levels 27-40) expansion:
+
+  shuttle_platforms - a SOLID platform that rides back and forth (or up
+                       and down) on the same triangle-wave timer as
+                       saw_patrols -- walkable, not lethal. Its current
+                       rect is computed purely from elapsed time (via
+                       _shuttle_rect, same math as _patrol_rect) and fed
+                       into _solids() every frame, so collision "just
+                       works" through the existing AABB resolver -- no
+                       new physics code needed, only a new entry in the
+                       solids list. It is NOT a conveyor: standing still
+                       on one does not carry you along with it (nothing
+                       transfers the platform's own velocity to the
+                       player), so every level built around one is
+                       designed as a brief "land on it, then jump off"
+                       crossing, not a "stand still and ride it" one --
+                       verified, like every other timed hazard here, by
+                       simulation against the real collision code rather
+                       than assumed.
+  wind_zones        - a rect that pushes the player sideways with a
+                       constant extra px/s of horizontal velocity, but
+                       ONLY while airborne (not while grounded) -- so it
+                       never fights normal walking on solid ground, only
+                       bends the arc of a jump passing through it. This
+                       creates a new kind of timing puzzle layered on
+                       top of the existing fixed-impulse jump: the same
+                       jump that clears a gap in still air can fall
+                       short against a headwind, or overshoot with a
+                       tailwind, so the player has to account for the
+                       zone's push before committing to the jump.
+
 A level can also carry an optional "theme": (bg_color, floor_color)
 pair used in place of the default palette, purely cosmetic.
 """
@@ -66,10 +97,12 @@ SAW_BODY_COLOR = (40, 40, 46)
 SAW_RIM_COLOR = (205, 55, 50)
 BLINK_WARN_COLOR = (205, 70, 60)
 GOAL_RING_COLOR = (252, 249, 101)
+WIND_TINT = (120, 200, 230, 80)
+WIND_LABEL_COLOR = (255, 255, 255)
 
 # ---- chrome: two small icon buttons (top-left) + a per-chapter
 # progress-dot row (top-center). A constant dark maroon so they read
-# clearly over any of the 20 per-level palettes. ----
+# clearly over any of the 40 per-level palettes. ----
 CHAPTER_SIZE = 5
 BUTTON_COLOR = (109, 17, 2)
 BUTTON_SHADOW = (44, 7, 1)
@@ -133,6 +166,15 @@ def _make_level(data):
          "off_duration": b.get("off_duration", 0.9), "phase": b.get("phase", 0.0)}
         for b in data.get("blink_platforms", [])
     ]
+    shuttle = [
+        {"rect": pygame.Rect(sh["rect"]), "axis": sh.get("axis", "x"),
+         "range": sh["range"], "speed": sh["speed"], "phase": sh.get("phase", 0.0)}
+        for sh in data.get("shuttle_platforms", [])
+    ]
+    wind_zones = [
+        {"rect": pygame.Rect(w["rect"]), "force": w["force"]}
+        for w in data.get("wind_zones", [])
+    ]
     return {
         "data": data,
         "name": data["name"],
@@ -146,6 +188,8 @@ def _make_level(data):
         "saws": saws,
         "saw_patrols": saw_patrols,
         "blink": blink,
+        "shuttle": shuttle,
+        "wind_zones": wind_zones,
         "goal": pygame.Rect(data["goal"]),
         "goal_alt": pygame.Rect(data["goal_alt"]) if has_fake_door else None,
         "goal_revealed": not has_fake_door,
@@ -195,6 +239,23 @@ def _patrol_rect(entry, elapsed):
     return pygame.Rect(int(cx - r), int(cy - r), int(r * 2), int(r * 2)), (cx, cy)
 
 
+def _shuttle_rect(entry, elapsed):
+    """Current on-screen rect of a shuttle platform -- same triangle-wave
+    math as _patrol_rect, just applied to a solid walkable rect instead
+    of a lethal circle, and offsetting the rect's x or y rather than a
+    circle's center. Pure function of elapsed time, so (like every other
+    timed hazard here) its position at any instant is exactly predictable
+    -- which is what the fairness simulation relies on."""
+    base = entry["rect"]
+    offset = _triangle_offset(elapsed, entry["range"], entry["speed"], entry.get("phase", 0.0))
+    r = base.copy()
+    if entry.get("axis", "x") == "x":
+        r.x = base.x + int(round(offset))
+    else:
+        r.y = base.y + int(round(offset))
+    return r
+
+
 def _blink_phase_t(entry, elapsed):
     period = entry["on_duration"] + entry["off_duration"]
     return (elapsed + entry["phase"]) % period
@@ -222,6 +283,8 @@ def _solids(level, elapsed=0.0):
     for b in level["blink"]:
         if _blink_on(b, elapsed):
             solids.append(b["rect"])
+    for sh in level["shuttle"]:
+        solids.append(_shuttle_rect(sh, elapsed))
     return solids
 
 
@@ -449,6 +512,13 @@ def play_level(screen, clock, level_data, level_number, total_levels):
             if move_dir != 0:
                 player.facing = move_dir
             player.vx = move_dir * MOVE_SPEED
+            # Wind only bends an airborne jump's arc -- it never fights
+            # normal walking on solid ground, so it can't make a level
+            # un-standable, only change how far a jump through it carries.
+            if not player.grounded:
+                for wz in level["wind_zones"]:
+                    if wz["rect"].collidepoint(player.rect.center):
+                        player.vx += wz["force"]
 
             if jump_queued and (player.grounded or player.coyote > 0):
                 player.vy = JUMP_VEL
@@ -586,6 +656,15 @@ def play_level(screen, clock, level_data, level_number, total_levels):
                 pygame.draw.rect(outline, (*floor_color, 70), outline.get_rect(), width=2, border_radius=4)
                 canvas.blit(outline, b["rect"].topleft)
 
+        # Shuttle platforms draw as a lighter tint of the floor color (a
+        # fixed ground platform never changes color, so this is the one
+        # visual cue that this one moves) at its current, time-computed
+        # position.
+        shuttle_color = lerp_color(floor_color, (255, 255, 255), 0.35)
+        for sh in level["shuttle"]:
+            pygame.draw.rect(canvas, shuttle_color, _shuttle_rect(sh, elapsed), border_radius=4)
+            pygame.draw.rect(canvas, floor_color, _shuttle_rect(sh, elapsed), width=2, border_radius=4)
+
         for s in level["saws"]:
             _draw_saw(canvas, s["center"], s["radius"], elapsed)
 
@@ -607,6 +686,15 @@ def play_level(screen, clock, level_data, level_number, total_levels):
             canvas.blit(overlay, level["reverse_zone"].topleft)
             label = font.render("REVERSED", True, (255, 255, 255))
             canvas.blit(label, label.get_rect(center=level["reverse_zone"].center))
+
+        for wz in level["wind_zones"]:
+            r = wz["rect"]
+            overlay = pygame.Surface(r.size, pygame.SRCALPHA)
+            overlay.fill(WIND_TINT)
+            canvas.blit(overlay, r.topleft)
+            arrow = ">>>" if wz["force"] > 0 else "<<<"
+            label = font.render(f"WIND {arrow}", True, WIND_LABEL_COLOR)
+            canvas.blit(label, label.get_rect(center=r.center))
 
         for t in level["spike_triggers"]:
             if t["state"] in ("rising", "risen"):

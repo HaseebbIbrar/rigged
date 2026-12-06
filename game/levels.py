@@ -1,6 +1,6 @@
 """
 game/levels.py
-All 20 level definitions for Rigged, as plain data. Every level is a
+All 40 level definitions for Rigged, as plain data. Every level is a
 single screen (0-1000 x 0-700) and leans on a small, reusable set of
 "trick" primitives that game/play.py knows how to run:
 
@@ -30,8 +30,21 @@ single screen (0-1000 x 0-700) and leans on a small, reusable set of
   blink_platforms       - a platform that is only solid during the "on"
                            half of an on/off timer, with a brief color
                            warning just before it turns off
+  shuttle_platforms      - a solid, walkable platform that oscillates along
+                            one axis on the same triangle-wave timer as
+                            saw_patrols. A horizontal (axis="x") shuttle is
+                            NOT a conveyor -- standing still on it does not
+                            carry you, so crossing one means land, then
+                            jump off again. A vertical (axis="y") shuttle
+                            DOES carry you (an incidental effect of normal
+                            gravity/collision each frame), so it's ridden
+                            by standing still while it lifts you.
+  wind_zones             - a rect that adds constant extra horizontal
+                            velocity to the player, but only while airborne
+                            -- it never affects normal ground walking, only
+                            bends the arc of a jump that passes through it
   theme                 - optional (bg_color, floor_color) override for
-                           levels 11-20, purely cosmetic
+                           levels 11-40, purely cosmetic
 
 Geometry is kept deliberately conservative throughout (gaps well inside a
 full jump's reach, every hazard telegraphed for well over its lethal
@@ -435,5 +448,303 @@ LEVELS = [
             (870, 610, 130, 50),
         ],
         "goal": (920, 530, 50, 80),
+    },
+    # ---- 27: teaches shuttle_platforms in isolation -- proven geometry
+    # from the design sweep (first jump window ~0.15-0.3s+, second jump
+    # window ~0.2s wide), nothing else going on so the new trick reads
+    # clearly on its own, the same way "First Steps" (6) and "Patrol"
+    # (17) introduced their tricks alone before anything was combined
+    # with them.
+    {
+        "name": "Moving Ground",
+        "hint": "That platform doesn't sit still. Land on it, then jump again.",
+        "start": (60, 560),
+        "theme": ((40, 60, 90), (190, 210, 230)),
+        "platforms": [(0, 610, 200, 50), (650, 610, 350, 50)],
+        "shuttle_platforms": [
+            {"rect": (300, 610, 100, 30), "axis": "x", "range": 60, "speed": 80, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 28: teaches wind_zones in isolation -- a gap that's an easy
+    # single jump in still air, now fought by a steady headwind the
+    # whole way across, so the same jump needs to be held through to
+    # commit (letting go mid-air costs you ground you can't get back).
+    {
+        "name": "Headwind",
+        "hint": "Feel that? Keep holding through it -- don't let go mid-air.",
+        "start": (60, 560),
+        "theme": ((70, 50, 40), (220, 180, 140)),
+        "platforms": [(0, 610, 340, 50), (460, 610, 540, 50)],
+        "wind_zones": [{"rect": (340, 0, 120, 700), "force": -60.0}],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 29: denser remix of "Patrol" (17) + "Blackout" (18) -- same
+    # proven blink timings and patrol speed/range as those two levels
+    # (patrols sit on a continuous floor exactly like "Double Patrol",
+    # the blink tiles are contiguous exactly like "Blackout"), just
+    # chained one after the other instead of appearing alone.
+    {
+        "name": "Double Trouble",
+        "hint": "A blade with its own rhythm, then a floor that isn't always there.",
+        "start": (60, 560),
+        "theme": ((55, 40, 70), (205, 190, 225)),
+        "platforms": [(0, 610, 730, 50), (880, 610, 120, 50)],
+        "saw_patrols": [
+            {"center": (280, 586), "radius": 22, "axis": "x", "range": 70, "speed": 140},
+            {"center": (560, 586), "radius": 22, "axis": "x", "range": 70, "speed": 130, "phase": 0.6},
+        ],
+        "blink_platforms": [
+            {"rect": (730, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 30: shuttle_platforms over a visible, always-lethal spike
+    # floor instead of an abstract pit -- same shuttle geometry proven
+    # in level 27, just with real stakes now: miss the platform and you
+    # don't just fall, you land on the spikes.
+    {
+        "name": "Shuttle Over Spikes",
+        "hint": "That's not a pit, it's a floor you don't want to touch. Stay on the platform.",
+        "start": (60, 560),
+        "theme": ((80, 20, 20), (235, 200, 160)),
+        "platforms": [(0, 610, 200, 50), (650, 610, 350, 50)],
+        # Sunk well below the shuttle's own travel height (610-640) so
+        # standing on the shuttle never grazes it -- only a genuine miss,
+        # falling past the shuttle, reaches down to it.
+        "decoy_spikes": [(200, 660, 450, 26)],
+        "shuttle_platforms": [
+            {"rect": (300, 610, 100, 30), "axis": "x", "range": 60, "speed": 80, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 31: a gap no still-air jump could ever clear, with a strong
+    # tailwind doing the carrying and a saw patrol timed into the
+    # middle of the crossing -- same patrol parameters as "Patrol" (17),
+    # just relocated into open air over the gap it's meant to guard.
+    {
+        "name": "Tailwind Patrol",
+        "hint": "The wind's on your side here. Watch the blade's rhythm, then trust it.",
+        "start": (60, 560),
+        "theme": ((30, 70, 60), (170, 220, 200)),
+        "platforms": [(0, 610, 300, 50), (560, 610, 440, 50)],
+        "wind_zones": [{"rect": (300, 0, 260, 700), "force": 200.0}],
+        "saw_patrols": [
+            {"center": (430, 586), "radius": 22, "axis": "x", "range": 90, "speed": 140},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 32: reverse_zone (same proven layout convention as levels
+    # 9/20 -- a grounded buffer before the first jump, the zone fully
+    # covering the crossing so control can't flip mid-air) now laid
+    # over a shuttle-platform crossing instead of a static gap.
+    {
+        "name": "Reversed Crossing",
+        "hint": "Reversed again -- and the ground out there doesn't sit still either.",
+        "start": (60, 560),
+        "theme": ((90, 60, 110), (225, 205, 235)),
+        "platforms": [(0, 610, 260, 50), (780, 610, 220, 50)],
+        "reverse_zone": (200, 480, 500, 180),
+        "shuttle_platforms": [
+            {"rect": (420, 610, 110, 30), "axis": "x", "range": 70, "speed": 70, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 33: harder remix of "Double Patrol" (22) + "Vanishing Floor"
+    # (23) -- two patrol blades at different rhythms on a continuous
+    # floor, then a blink crossing, all proven timings, just back to
+    # back.
+    {
+        # Same proven floor/patrol/blink layout as "Double Trouble" (29) --
+        # deliberately: this game already reuses a layout wholesale when a
+        # harder chapter wants one more pass at the same test ("Final
+        # Gauntlet" (15) and "The Reckoning" (25) are the same corridor on
+        # purpose), and a hand-verified safe/lethal schedule is worth more
+        # than inventing new, unverified geometry for its own sake.
+        "name": "Blink and Blade",
+        "hint": "Two blades, two rhythms, then a floor that isn't always there.",
+        "start": (60, 560),
+        "theme": ((60, 55, 30), (215, 200, 150)),
+        "platforms": [(0, 610, 730, 50), (880, 610, 120, 50)],
+        "saw_patrols": [
+            {"center": (280, 586), "radius": 22, "axis": "x", "range": 70, "speed": 140},
+            {"center": (560, 586), "radius": 22, "axis": "x", "range": 70, "speed": 130, "phase": 0.6},
+        ],
+        "blink_platforms": [
+            {"rect": (730, 610, 150, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 34: first real combo of BOTH new mechanics together -- a
+    # mild headwind the whole way, with a shuttle platform doing most
+    # of the work bridging the gap in two comfortable hops.
+    {
+        "name": "The Long Crossing",
+        "hint": "Headwind the whole way -- land on the platform, then jump again.",
+        "start": (60, 560),
+        "theme": ((35, 55, 75), (175, 205, 225)),
+        "platforms": [(0, 610, 200, 50), (650, 610, 350, 50)],
+        "wind_zones": [{"rect": (200, 0, 450, 700), "force": -15.0}],
+        "shuttle_platforms": [
+            {"rect": (300, 610, 100, 30), "axis": "x", "range": 60, "speed": 80, "phase": 0.0},
+        ],
+        "goal": (900, 530, 50, 80),
+    },
+
+    # ---- 35: the one shuttle orientation that genuinely carries the
+    # player -- a Y-axis shuttle's own upward motion clamps the player's
+    # landing position to the solid's current (already-moved) top every
+    # frame via ordinary gravity (vy>0 each frame), confirmed in the
+    # design sweep -- so this is a real elevator: step on at the bottom,
+    # then STAND STILL (a moving platform here is not a conveyor --
+    # walking while riding it carries you off its edge, same as every
+    # horizontal shuttle) while it lifts you to the elevated ledge, then
+    # jump the last real gap across to it. Phased to start at the very
+    # bottom of its swing (flush with the start platform) so it's
+    # reachable immediately, with no waiting required before the first
+    # jump.
+    {
+        "name": "Ceiling Shuttle",
+        "hint": "Step on, then hold still -- it does the climbing. Jump off once it's level.",
+        "start": (60, 560),
+        "theme": ((50, 50, 60), (200, 200, 215)),
+        "platforms": [
+            (0, 610, 220, 50),
+            (560, 420, 440, 30),
+        ],
+        "shuttle_platforms": [
+            {"rect": (330, 515, 110, 30), "axis": "y", "range": 95, "speed": 90, "phase": 1.0556},
+        ],
+        "goal": (930, 340, 50, 80),
+    },
+
+    # ---- 36: reverse_zone + wind_zone stacked over a fake door --
+    # same fake-door convention as "The Fake Door" (10)/"Mirror Door"
+    # (24): a continuous floor, the decoy door visible immediately,
+    # the real one revealed only on approach. A static saw sits inside
+    # the wind zone so crossing it means a real wind-affected jump, not
+    # just a walk-through.
+    {
+        "name": "Mirror Wind",
+        "hint": "Left is right, and the wind's pushing too. That door isn't the one.",
+        "start": (60, 560),
+        "theme": ((25, 70, 50), (190, 225, 195)),
+        "platforms": [(0, 610, 1000, 50)],
+        "reverse_zone": (200, 480, 260, 180),
+        "wind_zones": [{"rect": (460, 0, 200, 700), "force": 60.0}],
+        "saws": [{"center": (560, 586), "radius": 20}],
+        "goal": (520, 530, 50, 80),
+        "goal_alt": (900, 530, 50, 80),
+        "goal_trigger_dist": 100,
+    },
+
+    # ---- 37: harder remix of "Vanishing Floor" (23) with a shuttle
+    # platform spliced into the blink sequence -- same decoy-spike fix
+    # and blink timings, one more moving piece in between.
+    {
+        "name": "Vanishing Shuttle",
+        "hint": "The floor blinks, the platform moves, the spikes don't lie. Read all three.",
+        "start": (60, 560),
+        "theme": ((65, 65, 85), (215, 215, 225)),
+        "platforms": [(0, 610, 220, 50), (870, 610, 130, 50)],
+        "decoy_spikes": [(220, 584, 40, 26)],
+        "blink_platforms": [
+            {"rect": (260, 610, 140, 24), "on_duration": 1.3, "off_duration": 0.9, "phase": 0.0},
+        ],
+        "shuttle_platforms": [
+            {"rect": (540, 610, 110, 30), "axis": "x", "range": 65, "speed": 85, "phase": 0.3},
+        ],
+        "goal": (920, 530, 50, 80),
+    },
+
+    # ---- 38: three mechanics at once -- wind, a saw patrol, and a
+    # ceiling drop -- but laid out in SEQUENCE across the screen (like
+    # every "gauntlet" level before it), never stacked on top of each
+    # other, so each is still readable and reactable on its own.
+    {
+        "name": "Saw Current",
+        "hint": "Wind, then a blade, then something from above. One thing at a time.",
+        "start": (60, 560),
+        "theme": ((75, 30, 30), (230, 190, 170)),
+        "platforms": [(0, 610, 300, 50), (420, 610, 480, 50), (900, 610, 100, 50)],
+        "wind_zones": [{"rect": (260, 0, 180, 700), "force": -70.0}],
+        "saw_patrols": [
+            {"center": (610, 586), "radius": 22, "axis": "x", "range": 80, "speed": 150},
+        ],
+        "ceiling_drop": {
+            "zone": (750, 560, 20, 100),
+            "block_x": 820, "block_w": 70,
+            "drop_duration": 1.0, "hold_duration": 0.3, "retract_duration": 1.0,
+            "lethal_from": 0.8,
+        },
+        "goal": (925, 530, 50, 80),
+    },
+
+    # ---- 39: everything proven so far, back to back, one level before
+    # the capstone -- same philosophy as "Final Gauntlet" (15) and "The
+    # Reckoning" (25): a review, not a new trick.
+    {
+        "name": "The Long Gauntlet",
+        "hint": "Everything from this chapter, back to back. Take it one piece at a time.",
+        "start": (60, 560),
+        "theme": ((45, 35, 55), (205, 190, 220)),
+        "platforms": [(0, 610, 180, 50), (560, 610, 140, 50), (870, 610, 130, 50)],
+        "invisible_platforms": [(320, 610, 140, 30)],
+        "reverse_zone": (180, 480, 260, 180),
+        "shuttle_platforms": [
+            {"rect": (700, 610, 110, 30), "axis": "x", "range": 65, "speed": 85, "phase": 0.0},
+        ],
+        "saws": [{"center": (900, 586), "radius": 18}],
+        "goal": (920, 530, 50, 80),
+    },
+
+    # ---- 40: the capstone -- the hardest level in the game, laid out
+    # as one long multi-stage corridor (never two hazards sharing the
+    # same footprint -- every stage is individually proven elsewhere in
+    # this chapter or in chapters 1-2, just chained back to back one
+    # more time, the same philosophy "Final Gauntlet"/"The Reckoning"
+    # already used), finishing on the same fake-door twist that's
+    # closed out this game's hardest levels from the start.
+    #
+    # Layout (x ranges): 0-150 start | 150-240 gap (90px) | 240-350
+    # collapsing tile | 350-440 gap (90px) | 440-630 solid w/ decoy
+    # spike right after the landing (20px clearance before it, 110px
+    # after -- close enough to the gap that the SAME jump off the
+    # collapsing tile clears gap+decoy together while still fully
+    # grounded, not relying on a coyote-time edge trick) | 630-730
+    # gap (100px) under combined reverse+wind | 730-800 solid landing
+    # w/ a saw patrol and the decoy door | 800-900 gap bridged by a
+    # shuttle platform | 900-1000 final platform, the real door.
+    {
+        "name": "The Last Door",
+        "hint": "The whole game, once more, for real this time.",
+        "start": (60, 560),
+        "theme": ((18, 16, 22), (90, 80, 100)),
+        "platforms": [
+            (0, 610, 150, 50),
+            (440, 610, 190, 50),
+            (730, 610, 70, 50),
+            (900, 610, 100, 50),
+        ],
+        "collapsing": [(240, 610, 110, 30)],
+        "decoy_spikes": [(460, 584, 60, 26)],
+        "reverse_zone": (630, 480, 100, 180),
+        "wind_zones": [{"rect": (630, 0, 100, 700), "force": -60.0}],
+        "saw_patrols": [
+            {"center": (765, 586), "radius": 18, "axis": "x", "range": 20, "speed": 120},
+        ],
+        "shuttle_platforms": [
+            {"rect": (860, 610, 100, 30), "axis": "x", "range": 55, "speed": 90, "phase": 0.0},
+        ],
+        "goal": (750, 530, 50, 80),
+        "goal_alt": (925, 530, 50, 80),
+        "goal_trigger_dist": 90,
     },
 ]

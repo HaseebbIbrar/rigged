@@ -1,7 +1,7 @@
 """
 main3d.py -- Rigged 3D: the real, playable entry point.
 
-Launches a real Ursina window (not offscreen) and runs the full 20-level
+Launches a real Ursina window (not offscreen) and runs the full 40-level
 sequence using the exact same proven pixel-space gameplay logic as the
 2D game (see game3d/play3d.py for how that's wired up). This module only
 adds presentation: a free-look chase camera, a minimal flat-UI HUD
@@ -60,7 +60,7 @@ ORBIT_SENSITIVITY = 160.0
 RETURN_SPEED = 5.0  # how fast the camera eases back to the tuned framing
 
 # ---- flat, minimal chrome palette: a constant dark panel color so
-# icon buttons / dots / menus read clearly no matter which of the 20
+# icon buttons / dots / menus read clearly no matter which of the 40
 # per-level palettes (game/levels.py "theme") is currently active.
 PANEL_COLOR = color.rgba32(24, 18, 16, 235)
 PANEL_HOVER = color.rgba32(46, 34, 30, 235)
@@ -244,8 +244,7 @@ def update():
             show_banner("Level Clear!")
             build_level(next_idx)
         else:
-            show_banner("All 20 Levels Clear!", seconds=5.0)
+            show_banner(f"All {len(LEVELS)} Levels Clear!", seconds=5.0)
 
 
 app.run()
-
